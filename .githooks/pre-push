@@ -52,11 +52,27 @@ ask_remote() {
     echo "pre-push: can't ask the remote which commits it has, so everything reachable from a new branch is scanned." >&2
     return
   fi
+  # The URL Git passes to this hook already has url.<base>.insteadOf applied,
+  # and git ls-remote applies those rules to the URL it is given. When a rule
+  # matches the URL again, the request would go to a different repository than
+  # the push does, so ask nobody.
+  rewrites=$(git config --get-regexp '^url\..*\.insteadof$' 2>/dev/null)
+  while read -r _ prefix; do
+    [ -n "$prefix" ] || continue
+    case $remote_url in
+      "$prefix"*)
+        echo "pre-push: a url.*.insteadOf rule matches the push URL again, so the remote can't be asked safely and everything reachable from a new branch is scanned." >&2
+        return
+        ;;
+    esac
+  done <<EOF
+$rewrites
+EOF
   ssh_cmd=${GIT_SSH_COMMAND:-$(git config --get core.sshCommand)}
   if ! listing=$(
     GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=false \
       GIT_SSH_COMMAND="${ssh_cmd:-${GIT_SSH:-ssh}} -o BatchMode=yes" \
-      timeout 15 git ls-remote --heads -- "$remote_url" </dev/null 2>/dev/null
+      timeout -k 5 15 git ls-remote --heads -- "$remote_url" </dev/null 2>/dev/null
   ); then
     echo "pre-push: the remote didn't list its branches, so everything reachable from a new branch is scanned." >&2
     return
@@ -111,11 +127,23 @@ while IFS= read -r line || [ -n "$line" ]; do
     [ -z "$tips" ] || range="$local_oid --not$tips"
   fi
 
+  # gitleaks 8.30.1 exits 0 with "no leaks found" when its git subprocess
+  # fails, for example on an unknown revision or on a revision that is also a
+  # file name, so make git read the range first and block when it can't. The
+  # trailing -- keeps a file named like a revision from making it ambiguous.
+  # $range holds several words on purpose.
+  # shellcheck disable=SC2086
+  if ! git log -p -U0 --diff-merges=first-parent $range -- >/dev/null; then
+    echo "pre-push: git couldn't read the commits to scan for $local_ref. Push blocked." >&2
+    status=1
+    continue
+  fi
+
   # git log shows no diff for merge commits by default, so a secret added
   # while resolving a merge would go unscanned; diffing each merge against its
   # first parent covers it. gitleaks must not read the ref list that this loop
   # is consuming.
-  if ! gitleaks git --redact --verbose --no-banner --log-opts="--diff-merges=first-parent $range" "$top" </dev/null; then
+  if ! gitleaks git --redact --verbose --no-banner --log-opts="--diff-merges=first-parent $range --" "$top" </dev/null; then
     echo "pre-push: gitleaks reported a finding or failed while scanning $local_ref -> $remote_ref. Push blocked." >&2
     status=1
   fi
