@@ -41,6 +41,7 @@ Architecture decision records (ADRs) for this configuration, one file each. [Doc
 | [025](025-opencode-node-modules-hash-override.md) | Override a stale OpenCode node_modules hash locally | accepted (revises [021](021-opencode-upstream-flake-for-repoprompt-acp.md) point 2 only) |
 | [026](026-cliproxyapi-prebuilt-launchagent.md) | Prebuilt CLIProxyAPI release, local dashboard checkout | accepted |
 | [027](027-thin-root-router-and-docs-by-topic.md) | Thin root router and docs by topic | accepted (supersedes [010](010-canonical-agent-instructions-at-nix-agents-md.md)) |
+| [028](028-public-repository-with-fresh-history.md) | Public repository with fresh history | accepted |
 
 ## History
 
