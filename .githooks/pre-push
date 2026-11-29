@@ -52,22 +52,15 @@ ask_remote() {
     echo "pre-push: can't ask the remote which commits it has, so everything reachable from a new branch is scanned." >&2
     return
   fi
-  # The URL Git passes to this hook already has url.<base>.insteadOf applied,
-  # and git ls-remote applies those rules to the URL it is given. When a rule
-  # matches the URL again, the request would go to a different repository than
-  # the push does, so ask nobody.
-  rewrites=$(git config --get-regexp '^url\..*\.insteadof$' 2>/dev/null)
-  while read -r _ prefix; do
-    [ -n "$prefix" ] || continue
-    case $remote_url in
-      "$prefix"*)
-        echo "pre-push: a url.*.insteadOf rule matches the push URL again, so the remote can't be asked safely and everything reachable from a new branch is scanned." >&2
-        return
-        ;;
-    esac
-  done <<EOF
-$rewrites
-EOF
+  # The URL Git passes to this hook is the one the push uses. git ls-remote
+  # resolves what it is given again: it applies url.<base>.insteadOf, and it
+  # reads a configured remote's name as that remote. When that changes the URL,
+  # the request would go to a different repository than the push does, so ask
+  # nobody.
+  if [ "$(git ls-remote --get-url -- "$remote_url" 2>/dev/null)" != "$remote_url" ]; then
+    echo "pre-push: git would send the request somewhere other than the push URL, so the remote can't be asked safely and everything reachable from a new branch is scanned." >&2
+    return
+  fi
   ssh_cmd=${GIT_SSH_COMMAND:-$(git config --get core.sshCommand)}
   if ! listing=$(
     GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=false \
