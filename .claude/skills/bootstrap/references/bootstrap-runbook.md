@@ -5,7 +5,7 @@
 ## Phase 0: Preconditions
 
 ### System Requirements
-- macOS (Apple Silicon preferred, Intel supported)
+- macOS on Apple Silicon ([Cross-platform](../../../../docs/architecture/cross-platform.md#current-scope) explains why an Intel Mac isn't supported)
 - Admin access (for sudo)
 - Internet connection
 
@@ -132,7 +132,7 @@ nix flake metadata github:NixOS/nixpkgs
 
 ### Navigate to Nix Config
 ```bash
-cd ~/Projects/personal/dotfiles/nix
+cd ~/Projects/personal/dotfiles
 ```
 
 ### Check Hostname
@@ -145,17 +145,18 @@ If your hostname doesn't match an existing host in `hosts/`, you may need to:
 1. Create a new host config, or
 2. Use an existing one (e.g., `m5-mbp`)
 
-### Stage Any New Files
+The commands in this runbook name the host `m5-mbp`. If you created a host, use its name wherever they say `m5-mbp`.
+
+### Stage New Host Files
+A clean clone has nothing to stage. If you created a host config above, stage it:
 ```bash
-git add .
+git add hosts/<new-hostname>/
 ```
 
-**IMPORTANT:** Nix flakes ignore untracked files. Always stage before evaluation.
+**IMPORTANT:** Nix flakes ignore untracked files. Stage every new file the flake reads before evaluation.
 
 ### Evaluate (Level 0 - Safe)
-```bash
-nix flake check --no-build
-```
+Run [level 0 of the command ladder](../../../../docs/architecture/command-ladder.md#level-0-evaluate).
 
 ### Build (Level 2 - Safe)
 ```bash
@@ -163,9 +164,13 @@ nix flake check --no-build
 nix run nix-darwin#darwin-rebuild -- build --flake .#m5-mbp
 ```
 
+After the first switch, builds use `darwin-rebuild` directly, as in [level 2 of the command ladder](../../../../docs/architecture/command-ladder.md#level-2-build).
+
 ### Apply (Level 4 - REQUIRES USER APPROVAL)
+Some mappings skip Home Manager's collision check. Before the first switch, read [Forced Mappings](../../../../docs/architecture/dotfiles-mapping.md#forced-mappings), which lists them and says what activation does with whatever is at their paths.
+
+The switch needs `sudo` and the user's approval. After the build passes, run it as [level 4 of the command ladder](../../../../docs/architecture/command-ladder.md#level-4-apply) describes, with `nix run nix-darwin#darwin-rebuild --` in place of `darwin-rebuild`, as in this command:
 ```bash
-# Only run this with explicit user approval
 sudo nix run nix-darwin#darwin-rebuild -- switch --flake .#m5-mbp
 ```
 
@@ -186,8 +191,8 @@ Install tools needed for agent-assisted development.
 
 ### Node.js (via mise)
 
-**mise** manages Node, not fnm (see `nix/home/mp/modules/node.nix` and ADR-020,
-which supersedes ADR-004). tier2 installs mise and `fish.nix` activates it, so it's
+**mise** manages Node, not fnm (see `modules/node/default.nix` and ADR-020,
+which supersedes ADR-004). tier2 installs mise and `modules/fish/default.nix` activates it, so it's
 on PATH after the first `darwin-rebuild switch`.
 
 ```bash
@@ -198,7 +203,7 @@ mise --version
 mise use -g node@lts
 ```
 
-The Fish init in `node.nix` installs Corepack's `pnpm`/`yarn` shims into the active
+The Fish init in `modules/node/default.nix` installs Corepack's `pnpm`/`yarn` shims into the active
 Node prefix automatically, so no manual `corepack enable` step is needed.
 
 ### Global npm/pnpm CLIs (imperative)
@@ -206,7 +211,7 @@ Node prefix automatically, so no manual `corepack enable` step is needed.
 Some CLIs aren't packaged in nixpkgs (or were dropped when upstream removed
 `nodePackages` on 2026-03-03), so pnpm installs them globally instead. These installs
 are **imperative**: package state lives under `$PNPM_HOME` (`~/Library/pnpm`) and
-pnpm 11 links the executables into `$PNPM_HOME/bin` (which `node.nix` adds to PATH),
+pnpm 11 links the executables into `$PNPM_HOME/bin` (which `modules/node/default.nix` adds to PATH),
 but `darwin-rebuild switch` does not reinstall them. Reinstall them here on a fresh
 machine:
 
@@ -218,8 +223,8 @@ pnpm i -g vercel
 |----------|------------------------------------------------------------|
 | `vercel` | Not in nixpkgs; was `nodePackages.vercel` before that set was removed upstream |
 
-**Release-age gate:** `node.nix` configures `~/.config/pnpm/rc` to hold back releases
-newer than 7 days for supply-chain hardening (rationale lives in `node.nix`). To
+**Release-age gate:** `modules/node/default.nix` configures `~/.config/pnpm/rc` to hold back releases
+newer than 7 days for supply-chain hardening (rationale lives in `modules/node/default.nix`). To
 install a brand-new release immediately, override per-invocation:
 
 ```bash
@@ -228,27 +233,42 @@ pnpm i -g vercel --config.minimum-release-age=0
 
 ### Neovim (LazyVim config)
 
-This dotfiles setup assumes your Neovim config lives in a separate repo at `~/.config/nvim-lazy`
-and is selected via `NVIM_APPNAME=nvim-lazy`.
+The Neovim config is in a separate repository, cloned to `~/.config/nvim-lazy` and selected with `NVIM_APPNAME=nvim-lazy`. `bootstrap-neovim.sh` sets that up, and `bootstrap-neovim.sh --help` lists its options.
 
-```bash
-# Clone config repo + set NVIM_APPNAME default in Fish
-~/Projects/personal/dotfiles/.claude/skills/bootstrap/scripts/bootstrap-neovim.sh
+1. Run the helper without options:
 
-# With headless plugin restore (recommended for automated setup)
-~/Projects/personal/dotfiles/.claude/skills/bootstrap/scripts/bootstrap-neovim.sh --sync
+   ```bash
+   ~/Projects/personal/dotfiles/.claude/skills/bootstrap/scripts/bootstrap-neovim.sh
+   ```
 
-# Validate existing setup (no clone, no fish var write)
-~/Projects/personal/dotfiles/.claude/skills/bootstrap/scripts/bootstrap-neovim.sh --validate
-```
+   It clones `git@github.com:mplibunao/neovim-config.git` (branch `main`) into `~/.config/nvim-lazy` unless that folder is already a Git repository, and sets the Fish universal variable `NVIM_APPNAME` to `nvim-lazy`. If the folder exists but isn't a Git repository, the helper stops without changing it. Move the folder aside and run the helper again.
 
-**Lazy! Syntax:** The script uses `Lazy!` (with bang) for synchronous plugin operations. The `!` makes lazy.nvim wait for completion before proceeding.
+2. Open Neovim with that config and install the plugins:
 
-**Note:** `nvim --headless` may write to `~/.local/share/nvim` and `~/.local/state/nvim`.
+   ```bash
+   NVIM_APPNAME=nvim-lazy nvim
+   ```
 
-If you prefer doing it manually:
-- Clone: `git clone git@github.com:mplibunao/neovim-config.git ~/.config/nvim-lazy`
-- Then open: `NVIM_APPNAME=nvim-lazy nvim` and run `:Lazy restore` (or `:Lazy sync`)
+   Run `:Lazy restore` to install the plugin versions pinned in `lazy-lock.json`, or `:Lazy sync` if the lock file is missing.
+
+3. Run the validation:
+
+   ```bash
+   ~/Projects/personal/dotfiles/.claude/skills/bootstrap/scripts/bootstrap-neovim.sh --validate
+   ```
+
+   Validation checks that Neovim starts with the config and that lazy.nvim has plugins declared. It doesn't check that each plugin is installed or built.
+
+Side effects of the helper:
+
+- It clones the config repository, as in step 1.
+- It sets `NVIM_APPNAME` as a Fish universal variable. `--no-default` skips this. A config folder outside `~/.config` needs `XDG_CONFIG_HOME` as well, so for that case the helper prints the command to run and sets nothing.
+- `--validate` skips both the clone and the Fish variable write.
+- Any headless Neovim run, including `--validate`, can write state under `~/.local/share` and `~/.local/state`.
+
+For an unattended setup, add `--sync` to step 1. It runs `Lazy! restore` in headless Neovim (the `!` makes lazy.nvim wait for the restore to finish before Neovim quits), force-builds the plugins that have build steps, and runs the validation from step 3. It is best-effort: if the restore or the validation fails, it prints a warning, carries on, and exits 1. Open Neovim as in step 2 to see the errors ([Neovim validation fails](#neovim-validation-fails)).
+
+To skip the helper, run `git clone git@github.com:mplibunao/neovim-config.git ~/.config/nvim-lazy` yourself and continue at step 2.
 
 ### Claude Code
 ```bash
@@ -262,16 +282,10 @@ This installs a standalone binary to `~/.local/bin/claude` (no Node.js required)
 npm install -g @openai/codex
 ```
 
-### Beads Issue Tracker (Optional)
-```bash
-curl -sSL https://raw.githubusercontent.com/steveyegge/beads/main/scripts/install.sh | bash
-```
-
 ### Verify
 ```bash
 claude --version
 # codex --version (if installed)
-# bd --version (if installed)
 ```
 
 ---
@@ -281,41 +295,23 @@ claude --version
 Bootstrap is complete when:
 - [x] `nix --version` works
 - [x] `darwin-rebuild --version` works
-- [x] `darwin-rebuild build --flake .#HOSTNAME` succeeds
+- [x] The [level 2 build](../../../../docs/architecture/command-ladder.md#level-2-build) succeeds (Phase 5 covers the first build, which runs through `nix run`)
 - [x] `claude --version` works (or preferred agent CLI)
 - [x] `~/.config/nvim-lazy` exists (LazyVim config repo)
 
 ### Next Steps
 
-1. **Read the quick-start:** `~/Projects/personal/dotfiles/nix/README.md`
-2. **Understand agent rules:** `~/Projects/personal/dotfiles/nix/AGENTS.md`
-3. **Use nix skill** for ongoing configuration changes
+1. **Read the agent rules:** `~/Projects/personal/dotfiles/AGENTS.md` states the safety rules and links the document for each topic.
+2. **Follow its command ladder** (`docs/architecture/command-ladder.md`) for ongoing configuration changes.
 
-### Operational Commands
-
-```bash
-# Status check
-nix-ops status
-
-# Verification ladder
-nix-verify --to 2
-
-# Update flake inputs
-nix-ops update-inputs --yes --build
-```
-
-### Find Available Work
-```bash
-bd ready
-bd show <id>
-```
+[Operations](../../../../docs/architecture/operations.md) covers flake input updates and the `nix-ops` commands.
 
 ---
 
 ## Troubleshooting
 
 ### "flake.nix not found"
-Ensure you're in `~/Projects/personal/dotfiles/nix/`, not `dotfiles/`.
+Run flake commands from the repository root, `~/Projects/personal/dotfiles/`.
 
 ### "file not found" after adding .nix
 Stage new files first:
@@ -336,25 +332,24 @@ source /etc/static/bashrc  # or fish equivalent
 ```
 
 ### Wrong architecture packages
-Check `nixpkgs.hostPlatform` in host config matches your machine:
-- Apple Silicon: `aarch64-darwin`
-- Intel: `x86_64-darwin`
+Check that the machine is Apple Silicon (see [Architecture Check](#architecture-check)) and that `nixpkgs.hostPlatform` in the host config is `aarch64-darwin`. See [System Requirements](#system-requirements).
 
 ### Home Manager collision errors
-If HM refuses to overwrite existing files:
-```bash
-mv ~/.config/conflicting-file ~/.config/conflicting-file.backup
-darwin-rebuild switch --flake .#m5-mbp
-```
+If activation stops because a file is in the way, follow ["file is in the way"](../../../../docs/architecture/troubleshooting.md#file-is-in-the-way) in the troubleshooting doc. Home Manager already moves most conflicting files aside by itself.
+
+Then run the switch that failed again. A retry needs a new approval, and it runs as [level 4 of the command ladder](../../../../docs/architecture/command-ladder.md#level-4-apply) describes. On the first switch, that's the `nix run` command from Phase 5's Apply step. After that, it's the [level 4 command](../../../../docs/architecture/command-ladder.md#level-4-apply).
 
 ### Neovim validation fails
+
+`--validate` checks that Neovim starts with the config and that lazy.nvim has plugins declared.
 
 | Problem | Solution |
 |---------|----------|
 | "lazy.nvim not found" | Config didn't load. Check `init.lua` exists and has no syntax errors |
-| "No plugins configured" | Run `--sync` or manually `:Lazy restore` in Neovim |
-| "Config directory not found" | Run without `--validate` to clone first |
-| Plugins incomplete | `lazy-lock.json` missing. Run `:Lazy sync` in Neovim interactively |
+| "No plugins configured" | The config loaded but doesn't declare any plugins. Open Neovim interactively and check the lazy.nvim setup call and its plugin specs |
+| "Config directory not found" | Run the helper without `--validate` to clone first |
+| `bootstrap-check.sh` says plugins aren't installed | `lazy-lock.json` is missing from the config folder. Open Neovim and run `:Lazy sync` |
+| `NVIM_APPNAME` is empty in a new Fish shell | The helper hides errors from the Fish write and still reports success. Run `set -Ux NVIM_APPNAME nvim-lazy` in Fish |
 
 **Tip:** For debugging, open Neovim interactively to see full error messages:
 ```bash
@@ -363,7 +358,7 @@ NVIM_APPNAME=nvim-lazy nvim
 
 ### Plugins with native binaries not working
 
-Some plugins (like `markdown-preview.nvim`, `blink.cmp`) require native binaries that must be built after installation. If `Lazy restore` was used without the `--sync` flag's force-build step, builds may have been skipped.
+Some plugins (like `markdown-preview.nvim`, `blink.cmp`) require native binaries that must be built after installation. If `:Lazy restore` ran without the `--sync` force-build step, builds may have been skipped.
 
 **Symptoms:**
 - markdown-preview shows Node.js version instead of opening browser
@@ -374,7 +369,7 @@ Some plugins (like `markdown-preview.nvim`, `blink.cmp`) require native binaries
 
 **Fix (automated):**
 ```bash
-# Re-run bootstrap with --sync (includes force-build step)
+# Re-run the helper with --sync (includes the force-build step)
 ~/Projects/personal/dotfiles/.claude/skills/bootstrap/scripts/bootstrap-neovim.sh --sync
 ```
 
@@ -398,26 +393,4 @@ file ~/.local/share/nvim-lazy/lazy/markdown-preview.nvim/app/bin/markdown-previe
 
 ## Creating a New Host Configuration
 
-If this machine's hostname differs from `m5-mbp`:
-
-1. **Create host directory:**
-   ```bash
-   mkdir -p nix/hosts/<new-hostname>
-   ```
-
-2. **Copy and modify configuration:**
-   ```bash
-   cp nix/hosts/m5-mbp/configuration.nix nix/hosts/<new-hostname>/
-   cp nix/hosts/m5-mbp/homebrew.nix nix/hosts/<new-hostname>/
-   cp nix/hosts/m5-mbp/defaults.nix nix/hosts/<new-hostname>/
-   ```
-
-3. **Update flake.nix** to add the new host target
-
-4. **Stage and verify:**
-   ```bash
-   git add nix/hosts/<new-hostname>/
-   nix flake check --no-build
-   ```
-
-See `nix/docs/00-architecture.md` for full host configuration details.
+If you add a host for this machine instead of reusing `m5-mbp`, do only [Declare and stage the host](../../../../docs/architecture/hosts.md#declare-and-stage-the-host). Then return to [Phase 5](#phase-5-bootstrap-flake) and use the new host name wherever it says `m5-mbp`. Phase 5 has the first build and switch, because `darwin-rebuild` isn't installed yet.
