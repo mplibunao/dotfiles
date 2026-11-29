@@ -331,6 +331,8 @@ xattr -d com.apple.quarantine /path/to/binary
 sudo determinate-nixd upgrade
 ```
 
+CI pins the same version, so follow the [upgrade order](overview.md#determinate-nix-installation-layer).
+
 **FlakeHub login status:**
 ```bash
 sudo determinate-nixd status

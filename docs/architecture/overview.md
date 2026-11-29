@@ -64,7 +64,7 @@ Because Determinate Nix owns the Nix installation, the host sets `nix.enable = f
 sudo determinate-nixd upgrade
 ```
 
-CI installs the same version with `DeterminateSystems/determinate-nix-action`, whose tag is the Determinate Nix version ([Continuous Integration](cross-platform.md#continuous-integration)). Renovate opens a pull request when a new version is out, and its checks evaluate the flake with that version. When they pass, upgrade the Mac, confirm the version with `nix --version`, and merge the pull request.
+CI installs the same Determinate Nix version as the Mac with `DeterminateSystems/determinate-nix-action`, whose tag is that version ([Continuous Integration](cross-platform.md#continuous-integration)). Renovate, the dependency-update bot, opens a pull request when a new version is out, and the pull request's checks evaluate the flake with that version. The pull request merges only after the Mac runs that version: run the command above, then check that `nix --version` reports the pull request's version. The command installs the newest version. If that is newer than the pull request's, wait for Renovate to update the pull request.
 
 ---
 

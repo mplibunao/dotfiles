@@ -154,6 +154,10 @@ Similarly, nix-darwin has a `system.stateVersion`:
 
 Surf uses the official global npm package. Follow [Surf CLI setup and upgrades](runbooks/surf-cli.md) for installation, Chrome extension reloads, and verification. npm and Surf manage the package version and browser registration outside Nix generations.
 
+### Determinate Nix updates
+
+The [Determinate Nix section of the overview](overview.md#determinate-nix-installation-layer) has the order for upgrading Determinate Nix on the Mac and in CI.
+
 ### Update Single Input
 
 Update only nixpkgs:
