@@ -48,7 +48,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@08dcb3a5e62fa31e2da3d490afc4176ef55ecd72 # v30
+      # Determinate Nix, the distribution the Mac runs. The tag is the Nix
+      # version, and it changes together with the Mac's.
+      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
+        with:
+          diagnostic-endpoint: ''
 
       - name: Test CodexBar config reconciliation
         run: >-
