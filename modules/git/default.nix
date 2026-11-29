@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  dotfilesCheckoutDir,
+  ...
+}:
 
 {
   programs = {
@@ -49,11 +54,20 @@
         };
       };
 
-      # Work email for work directories
+      # Work email for work directories, and the dotfiles hooks for this checkout
       includes = [
         {
           condition = "gitdir:~/Projects/wizy/";
           contents.user.email = "mp@wizy.io";
+        }
+        {
+          # The trailing slash makes Git match every Git directory under the checkout:
+          # its own .git, which covers the linked worktrees' directories in
+          # .git/worktrees/, and the .git of a repository cloned inside it. That
+          # repository runs no hooks unless it has its own .githooks/ directory. The
+          # path stays relative so Git resolves it from the worktree where a hook runs.
+          condition = "gitdir:${dotfilesCheckoutDir}/";
+          contents.core.hooksPath = ".githooks";
         }
       ];
 
