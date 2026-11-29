@@ -6,7 +6,7 @@
     "popToRootSeconds": 0,
     "escapeKeyBehavior": "navigateBackOrClose",
     "autoSwitchInputSource": "com.apple.keylayout.Dvorak",
-    "supportReminders": true,
+    "supportReminders": false,
     "language": "en"
   },
   "appearance": {
