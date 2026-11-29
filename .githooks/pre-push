@@ -34,6 +34,8 @@ is_oid() {
 }
 
 tab=$(printf '\t')
+nl='
+'
 asked=
 tips=
 
@@ -56,8 +58,9 @@ ask_remote() {
   # resolves what it is given again: it applies url.<base>.insteadOf, and it
   # reads a configured remote's name as that remote. When that changes the URL,
   # the request would go to a different repository than the push does, so ask
-  # nobody.
-  if [ "$(git ls-remote --get-url -- "$remote_url" 2>/dev/null)" != "$remote_url" ]; then
+  # nobody. The sentinel keeps command substitution from stripping a trailing
+  # newline, and a failed git leaves the output empty.
+  if [ "$(git ls-remote --get-url -- "$remote_url" 2>/dev/null && echo x)" != "$remote_url$nl"x ]; then
     echo "pre-push: git would send the request somewhere other than the push URL, so the remote can't be asked safely and everything reachable from a new branch is scanned." >&2
     return
   fi
