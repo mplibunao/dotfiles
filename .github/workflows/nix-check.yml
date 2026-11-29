@@ -46,6 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The full history, as on the Mac. Nix reads the flake from this Git
+          # checkout, and Determinate Nix 3.24 fails to count the revisions of a
+          # shallow one.
+          fetch-depth: 0
           persist-credentials: false
 
       # Determinate Nix, the distribution the Mac runs. The tag is the Nix
