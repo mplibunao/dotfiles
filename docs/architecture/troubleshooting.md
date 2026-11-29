@@ -255,12 +255,14 @@ source "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
 
 ## Flake Issues
 
-### "path not found" for new files
+### "is not tracked by Git" for new files
 
 **Error:**
 ```
-error: getting status of '/nix/store/.../newfile.nix': No such file or directory
+error: Path 'newfile.nix' in the repository "/Users/mp/Projects/personal/dotfiles" is not tracked by Git.
 ```
+
+Older Nix versions, such as 2.24, print `path '/nix/store/...-source/newfile.nix' does not exist` for the same cause.
 
 **Cause:** File not tracked by git (flakes ignore untracked files).
 
