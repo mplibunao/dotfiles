@@ -61,7 +61,9 @@ This repository is public. Keep credentials, private Nix store paths, agent sess
 
 ## Hooks
 
-`.githooks/` contains two hooks. Enable them once per clone; linked worktrees share the setting:
+`.githooks/` contains two hooks. Git runs them only where `core.hooksPath` points to that directory.
+
+Home Manager sets it for the live checkout, `~/Projects/personal/dotfiles`, and for every linked worktree of it. [`modules/git/default.nix`](../../modules/git/default.nix) adds a conditional include (an `includeIf` section) to `~/.config/git/config` that matches Git directories under that path. A Mac has the hooks on once a switch has applied this include. The path in the setting is relative. Each worktree runs the hooks of its own checkout. A repository cloned inside the checkout matches too. It runs hooks only from its own `.githooks/` directory, not from its `.git/hooks`. A separate clone elsewhere doesn't match the include. Enable the hooks there once per clone. Its linked worktrees share the setting:
 
 ```sh
 git config core.hooksPath .githooks
