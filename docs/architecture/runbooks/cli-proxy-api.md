@@ -24,7 +24,7 @@ Solid arrows are traffic or control. Dotted arrows are keys being read from the 
 
 ## Before the first switch
 
-Create the secret file and the dashboard checkout first. Activation checks both before Home Manager writes any file. A missing one stops the switch and leaves no half-applied generation. `checkCliProxyApiRuntime` in [`api.nix`](../../../modules/cli-proxy/api.nix) checks that the proxy binary runs and that the secret file has both keys. `checkCliProxyDashboardRuntime` in [`dashboard.nix`](../../../modules/cli-proxy/dashboard.nix) checks the dashboard clone and the management key. Read them for the complete list. The same modules set the listener defaults, including the dashboard port, which must differ from the surf OpenAI gateway's.
+Create the secret file and the dashboard checkout first. Activation checks both before Home Manager writes any file. A missing one stops the switch and leaves no half-applied generation. `checkCliProxyApiRuntime` in [`api.nix`](../../../modules/cli-proxy/api.nix) checks that the proxy binary runs and that the secret file has both keys. `checkCliProxyDashboardRuntime` in [`dashboard.nix`](../../../modules/cli-proxy/dashboard.nix) checks the dashboard clone and the management key. Read them for the complete list. The same modules set the listener defaults, including the dashboard port.
 
 ### Secret file
 

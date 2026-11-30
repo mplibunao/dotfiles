@@ -22,7 +22,6 @@
     ../../modules/ssh
     ../../modules/kokoro-tts
     ../../modules/cloudflared
-    ../../modules/surf-openai-gateway
     ../../modules/executor
     ../../modules/cli-proxy/api.nix
     ../../modules/cli-proxy/dashboard.nix
@@ -57,14 +56,11 @@
     # Cloudflare named tunnel config (manual run lifecycle)
     cloudflared.enable = true;
 
-    # surf OpenAI gateway: RepoPrompt's oracle provider, kept alive by launchd
-    surfOpenaiGateway.enable = true;
-
     # Executor: the MCP gateway service every client's `executor mcp` bridges to
     executor.enable = true;
 
-    # CLIProxyAPI on 127.0.0.1:8317. The usage dashboard listens on 8788;
-    # surfOpenaiGateway keeps 8787. See docs/architecture/runbooks/cli-proxy-api.md.
+    # CLIProxyAPI on 127.0.0.1:8317. The usage dashboard listens on 8788.
+    # See docs/architecture/runbooks/cli-proxy-api.md.
     cliProxyApi.enable = true;
     # The live dashboard runs from its own checkout of main and reads its
     # feature switches, such as soonest-reset routing, from that checkout's

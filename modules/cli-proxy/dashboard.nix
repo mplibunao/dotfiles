@@ -21,8 +21,7 @@
 # (src/server/config.ts). launchd's working directory is the checkout, so
 # that default would write inside the repo. The agent sets DATA_DIR to
 # xdg.dataHome/cli-proxy-dashboard and creates that directory mode 0700
-# before the job starts. The listen port defaults to 8788; the surf gateway
-# owns 8787. A warning remains if the two ports are set equal.
+# before the job starts. The listen port defaults to 8788.
 {
   config,
   lib,
@@ -83,7 +82,6 @@ let
     lib.generators.toPlist { escape = true; } plistAttrs
   );
 
-  surf = config.mp.surfOpenaiGateway;
 in
 {
   options.mp.cliProxyDashboard = {
@@ -121,10 +119,7 @@ in
     port = lib.mkOption {
       type = lib.types.port;
       default = 8788;
-      description = ''
-        Port passed to the dashboard in listenPortVariable.
-        8787 belongs to mp.surfOpenaiGateway.
-      '';
+      description = "Port passed to the dashboard in listenPortVariable.";
     };
 
     listenHostVariable = lib.mkOption {
@@ -195,12 +190,6 @@ in
         message = "mp.cliProxyDashboard.listenPortVariable must be a shell variable name.";
       }
     ];
-
-    warnings = lib.optional ((surf.enable or false) && surf.port == cfg.port) ''
-      mp.cliProxyDashboard.port ${toString cfg.port} is the same as
-      mp.surfOpenaiGateway.port. Both LaunchAgents cannot bind it.
-      Move one before switching.
-    '';
 
     home.file."Library/LaunchAgents/${label}.plist".source = launchAgentPlist;
 

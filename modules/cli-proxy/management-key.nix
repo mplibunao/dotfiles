@@ -4,9 +4,9 @@
 # unset that variable before they return. Do not run the generated snippet
 # under `set -x`: bash would trace the assignment.
 #
-# There is no sops or agenix setup in this repo. Executor and the surf gateway
-# do not keep service secrets either. The nearby pattern is modules/llm-tools
-# seeding ~/.npmrc as a local 0600 file so tokens never become a store path.
+# There is no sops or agenix setup in this repo. Executor does not keep
+# service secrets either. The nearby pattern is modules/llm-tools seeding
+# ~/.npmrc as a local 0600 file so tokens never become a store path.
 { lib }:
 rec {
   # Public placeholder. A real key must replace it before the service starts.
