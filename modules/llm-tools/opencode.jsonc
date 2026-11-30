@@ -2,6 +2,9 @@
   "$schema": "https://opencode.ai/config.json",
   "model": "deepseek/deepseek-v4-pro",
   "small_model": "deepseek/deepseek-flash",
+  // Off because `execute` is denied below, so OpenCode would otherwise list
+  // the automation tools directly on every request.
+  "automations": false,
   "provider": {
     "deepseek": {
       "options": {
