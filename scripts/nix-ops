@@ -99,13 +99,17 @@ homebrew_review() {
   # `brew outdated` names a tap cask by its short token and a renamed cask by
   # its new token. Matching declared names against it directly would miss
   # both, so every declared name is resolved through `brew info` first.
+  #
+  # Each lookup is its own assignment. Bash turns `set -e` off inside a
+  # command substitution, so two lookups in one substitution would hide a
+  # failure of the first, and its packages would be missing from every list.
+  local formulae_info='{"formulae":[],"casks":[]}'
+  local casks_info='{"formulae":[],"casks":[]}'
   local info
-  info="$(
-    {
-      if ((${#brews[@]})); then brew info --json=v2 --formula "${brews[@]}"; fi
-      if ((${#casks[@]})); then brew info --json=v2 --cask "${casks[@]}"; fi
-    } | jq -s -c '{formulae: [.[].formulae[]], casks: [.[].casks[]]}'
-  )"
+  if ((${#brews[@]})); then formulae_info="$(brew info --json=v2 --formula "${brews[@]}")"; fi
+  if ((${#casks[@]})); then casks_info="$(brew info --json=v2 --cask "${casks[@]}")"; fi
+  info="$(printf '%s\n%s\n' "$formulae_info" "$casks_info" |
+    jq -s -c '{formulae: [.[].formulae[]], casks: [.[].casks[]]}')"
 
   echo "== Declared but not installed"
   jq -r '(.formulae[] | select(.installed == []) | .full_name),
