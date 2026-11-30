@@ -236,8 +236,6 @@ in
       }
     ];
 
-    home.packages = [ cfg.package ];
-
     # Home Manager's setupLaunchAgents bootstraps this on switch (which runs
     # it once) and removes it if the option goes away. RunAtLoad runs it again
     # at every login. KeepAlive stays off: it sets the variables and exits.
@@ -259,47 +257,51 @@ in
 
     xdg.configFile."cli-proxy-api/config.yaml".source = configFile;
 
-    home.file."Library/LaunchAgents/${label}.plist".source = launchAgentPlist;
+    home = {
+      packages = [ cfg.package ];
 
-    home.activation = {
-      checkCliProxyApiRuntime = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
-        _cpa_probe="$(mktemp -d)"
-        if ! HOME="$_cpa_probe" ${lib.escapeShellArg "${cfg.package}/bin/cli-proxy-api"} --help >/dev/null; then
+      file."Library/LaunchAgents/${label}.plist".source = launchAgentPlist;
+
+      activation = {
+        checkCliProxyApiRuntime = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+          _cpa_probe="$(mktemp -d)"
+          if ! HOME="$_cpa_probe" ${lib.escapeShellArg "${cfg.package}/bin/cli-proxy-api"} --help >/dev/null; then
+            rm -rf "$_cpa_probe"
+            echo "mp.cliProxyApi: ${cfg.package}/bin/cli-proxy-api --help failed." >&2
+            exit 1
+          fi
           rm -rf "$_cpa_probe"
-          echo "mp.cliProxyApi: ${cfg.package}/bin/cli-proxy-api --help failed." >&2
-          exit 1
-        fi
-        rm -rf "$_cpa_probe"
-        ${key.readCommand "_cpa_management_key" cfg.secretsFile}
-        unset _cpa_management_key
-        ${key.readKeyCommand "CLIPROXY_CLIENT_KEY" "_cpa_client_key" cfg.secretsFile}
-        unset _cpa_client_key
-      '';
+          ${key.readCommand "_cpa_management_key" cfg.secretsFile}
+          unset _cpa_management_key
+          ${key.readKeyCommand "CLIPROXY_CLIENT_KEY" "_cpa_client_key" cfg.secretsFile}
+          unset _cpa_client_key
+        '';
 
-      # Before setupLaunchAgents so the env agent's log directory, which also
-      # holds the route setting, exists when launchd bootstraps it.
-      createCliProxyApiDirs = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
-        $DRY_RUN_CMD mkdir -p -m 0700 \
-          ${lib.escapeShellArg logDir} \
-          ${lib.escapeShellArg configDir} \
-          ${lib.escapeShellArg authDir}
-        $DRY_RUN_CMD chmod 0700 ${lib.escapeShellArg authDir}
-      '';
+        # Before setupLaunchAgents so the env agent's log directory, which also
+        # holds the route setting, exists when launchd bootstraps it.
+        createCliProxyApiDirs = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
+          $DRY_RUN_CMD mkdir -p -m 0700 \
+            ${lib.escapeShellArg logDir} \
+            ${lib.escapeShellArg configDir} \
+            ${lib.escapeShellArg authDir}
+          $DRY_RUN_CMD chmod 0700 ${lib.escapeShellArg authDir}
+        '';
 
-      loadCliProxyApiAgent =
-        lib.hm.dag.entryAfter
-          [
-            "linkGeneration"
-            "createCliProxyApiDirs"
-            "setupLaunchAgents"
-            "onFilesChange"
-          ]
-          (
-            loadAgent "cpa" {
-              inherit label plistPath logDir;
-              plistSource = launchAgentPlist;
-            }
-          );
+        loadCliProxyApiAgent =
+          lib.hm.dag.entryAfter
+            [
+              "linkGeneration"
+              "createCliProxyApiDirs"
+              "setupLaunchAgents"
+              "onFilesChange"
+            ]
+            (
+              loadAgent "cpa" {
+                inherit label plistPath logDir;
+                plistSource = launchAgentPlist;
+              }
+            );
+      };
     };
   };
 }
