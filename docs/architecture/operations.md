@@ -88,6 +88,8 @@ After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 br
 
 Compare each package in [`packages/`](../../packages) that sets a `version` and a `hash`, and the `opencode` tag in [`flake.nix`](../../flake.nix), with its project's latest stable release, and report the newer releases with a link to their release notes. Leave Maven out. Its version follows WizyEMM's CI image and not Maven's releases, as the comment in [`packages/maven/default.nix`](../../packages/maven/default.nix) says. [OpenCode tag updates](#opencode-tag-updates) covers the tag.
 
+When a package has its own upgrade procedure, report the update together with the path to that procedure. [`AGENTS.md`](../../AGENTS.md#documents-by-topic) lists them under "Tools with their own procedures".
+
 ---
 
 ## Scheduled Update Report
