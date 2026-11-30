@@ -14,7 +14,7 @@
   },
   "packageRules": [
     {
-      "description": "Flake inputs change only through the monthly lock file maintenance pull request. Without this rule, nixpkgs gets a pull request of its own and Renovate tries to move the commit that nixpkgs-pre2611 is pinned to.",
+      "description": "Renovate changes flake inputs only through the monthly lock file maintenance pull request. Without this rule, nixpkgs gets a pull request of its own and Renovate tries to move the commit that nixpkgs-pre2611 is pinned to.",
       "matchManagers": [
         "nix"
       ],

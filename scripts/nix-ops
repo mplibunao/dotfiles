@@ -27,7 +27,7 @@ Commands:
   verify [nix-verify args...]     Run verification ladder (safe)
   update-inputs [--yes] [--input NAME] [--build]   Update flake.lock (repo mutation)
   generations                     List nix-darwin generations (safe)
-  homebrew-review [--refresh]     List declared Homebrew packages to review (read-only; --refresh runs brew update first)
+  homebrew-review [--refresh]     List declared Homebrew packages to review (read-only unless --refresh, which runs brew update first)
   rollback [--apply]              Print rollback commands; apply with confirmation
   gc [--apply]                    Print GC commands; apply with confirmation
   switch                          Print switch command only (never executed)
@@ -68,7 +68,8 @@ confirm_or_die() {
 }
 
 # Prints the lists that the Homebrew review in docs/architecture/operations.md
-# reads. Only declared packages appear, because activation uninstalls the rest.
+# reads. Only declared packages appear. Activation uninstalls every other
+# package except the dependencies of a declared one.
 homebrew_review() {
   local flake_root="$1" flake_host="$2" refresh="$3"
   local tool
@@ -122,14 +123,17 @@ homebrew_review() {
     (.casks[] | select(.installed == null) | .full_token)' <<<"$info"
 
   # Formulae and casks are matched separately, because an undeclared formula
-  # can share its name with a declared cask.
+  # can share its name with a declared cask. A cask that updates itself is
+  # left out: `brew outdated` lists some of them by a receipt that the app can
+  # be ahead of, so the last list shows each one with its app version.
   echo "== Update available: name, installed, available"
   local outdated
   outdated="$(brew outdated --json=v2)"
   printf '%s\n%s\n' "$info" "$outdated" | jq -r -s '
     .[0] as $info | .[1] as $outdated
     | ($info.formulae | map({(.full_name): .full_name, (.name): .full_name}) | add // {}) as $formulae
-    | ($info.casks | map({(.token): .full_token, (.full_token): .full_token}) | add // {}) as $casks
+    | ($info.casks | map(select(.auto_updates | not)
+        | {(.token): .full_token, (.full_token): .full_token}) | add // {}) as $casks
     | ($outdated.formulae[] | select($formulae[.name])
         | [$formulae[.name], (.installed_versions | join(",")), .current_version]),
       ($outdated.casks[] | select($casks[.name])
@@ -175,12 +179,12 @@ homebrew_review() {
       printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$tap" "$recipe" "$range" "$result" "$homepage"
     done
 
-  # `brew outdated` leaves out a cask that updates itself, and the app can be
-  # newer than its receipt.
+  # The app of a cask that updates itself can be newer than its receipt, so
+  # each one is shown with the version that the app itself reports.
   echo "== Self-updating apps: cask, app version, receipt version, available version"
   local token app installed available actual
   jq -r '.casks[] | select(.auto_updates)
-    | [.token, ([.artifacts[] | objects | .app? | select(.) | .[0]] | first // "-"),
+    | [.full_token, ([.artifacts[] | objects | .app? | select(.) | .[0]] | first // "-"),
        (.installed // "-"), .version] | @tsv' <<<"$info" |
     while IFS=$'\t' read -r token app installed available; do
       actual="$(defaults read "/Applications/$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)"

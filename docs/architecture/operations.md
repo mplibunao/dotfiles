@@ -49,7 +49,7 @@ Run the [command ladder](command-ladder.md) through the build.
 
 ### Step 4: Apply
 
-Apply only after approval, with the [level 4 command](command-ladder.md#level-4-apply). A lock file update alters the built system, so [switch from its branch](command-ladder.md#switching-from-a-branch) before the merge.
+Apply only after approval, with the [level 4 command](command-ladder.md#level-4-apply), [from the update's branch](command-ladder.md#switching-from-a-branch).
 
 ### Step 5: Merge
 
@@ -76,23 +76,23 @@ nix-ops homebrew-review --host m5-mbp --refresh
   git -C "$(brew --repo <tap>)" diff <range> -- <recipe file>
   ```
 
-- **Self-updating apps:** an app can be newer than its Homebrew receipt, and an upgrade from older tap metadata can replace it. Compare the app, receipt, and available versions. Recommend an upgrade only when the available version is newer than the app, and follow the app's own procedure where it has one, such as the [CodexBar version checks](runbooks/codexbar.md#checking-versions-and-the-config). An app version of `unknown` means it couldn't be read, so report it.
+- **Self-updating apps:** these casks are left out of the update list. An app can be newer than its Homebrew receipt, and an upgrade from older tap metadata can replace it. Compare the app, receipt, and available versions. Recommend an upgrade only when the available version is newer than the app, and follow the app's own procedure where it has one, such as the [CodexBar version checks](runbooks/codexbar.md#checking-versions-and-the-config). An app version of `unknown` means it couldn't be read, so report it.
 
 Leave `repoprompt/repoprompt-ce/repoprompt-ce` out of the recommendations. The installed RepoPrompt CE is my own build, and the cask's version says nothing about it.
 
-After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade [--cask] <name>`. The variable stops the upgrade from pulling newer metadata first. Add `--dry-run` to see what else the upgrade would change, and run the review again if Homebrew was refreshed after the report. A third-party package then gets the checks in [Supply-chain verification](gui-apps.md#supply-chain-verification-third-party-taps). Rolling back the Darwin generation doesn't restore a Homebrew version.
+After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade [--cask] <name>`. The variable stops the upgrade from pulling newer metadata first. Run it with `--dry-run` first to see what else it would upgrade, and run the review again if Homebrew was refreshed after the report. A third-party package then gets the checks in [Supply-chain verification](gui-apps.md#supply-chain-verification-third-party-taps). Rolling back the Darwin generation doesn't restore a Homebrew version.
 
 ---
 
 ## Pinned Package Review
 
-Compare each package in [`packages/`](../../packages) that sets a `version` and a `hash`, and the `opencode` tag in [`flake.nix`](../../flake.nix), with its project's latest stable release, and report the newer releases with a link to their release notes. The comment in [`packages/maven/default.nix`](../../packages/maven/default.nix) says why Maven stays on its version and what to build before changing it, and [OpenCode tag updates](#opencode-tag-updates) covers the tag.
+Compare each package in [`packages/`](../../packages) that sets a `version` and a `hash`, and the `opencode` tag in [`flake.nix`](../../flake.nix), with its project's latest stable release, and report the newer releases with a link to their release notes. Leave Maven out. Its version follows WizyEMM's CI image and not Maven's releases, as the comment in [`packages/maven/default.nix`](../../packages/maven/default.nix) says. [OpenCode tag updates](#opencode-tag-updates) covers the tag.
 
 ---
 
 ## Scheduled Update Report
 
-A scheduled T3 Code task runs these steps on `m5-mbp` and writes one report in its own thread. Its schedule is set in T3 Code. The run only reports. It doesn't run a switch or a dry-run, change a package, or commit, push, or merge. Apart from the clone in step 2 and its build, the `brew update` in step 3 is the one change it makes.
+A scheduled T3 Code task runs these steps on `m5-mbp` and writes one report in its own thread. Its schedule is set in T3 Code. The run only reports. It doesn't run a switch or a dry-run, upgrade, install, or remove a package, or commit, push, or merge. Apart from the clone in step 2 and its build, the `brew update` in step 3 is the one change it makes, and that can migrate a renamed package.
 
 1. Find Renovate's open pull request and its head commit:
 
@@ -100,7 +100,7 @@ A scheduled T3 Code task runs these steps on `m5-mbp` and writes one report in i
    gh pr list --repo mplibunao/dotfiles --head renovate/lock-file-maintenance --state open --json number,url,headRefOid
    ```
 
-2. If there is one, clone the repository into a new temporary directory and check out that commit. Review the lock file as in [step 2 of the update workflow](#step-2-review-changes), then run [level 2](command-ladder.md#level-2-build) with the clone's absolute flake path. Delete the directory afterwards.
+2. If there is one, clone the repository into a new temporary directory and check out that commit. Review the lock file as in [step 2 of the update workflow](#step-2-review-changes), then run [level 2](command-ladder.md#level-2-build) from inside the clone, so the build's `result` link stays in the clone. Delete the directory afterwards.
 3. Do the [Homebrew review](#homebrew-review).
 4. Do the [pinned package review](#pinned-package-review).
 
