@@ -69,24 +69,48 @@ find_by_walking_up() {
   return 1
 }
 
+# The git directory that a repository's worktrees share, as a physical path.
+common_git_dir() {
+  local common
+  common="$(git -C "$1" rev-parse --git-common-dir 2>/dev/null)" || return 1
+  [[ -n "$common" ]] || return 1
+  (cd "$1" && cd "$common" && pwd -P)
+}
+
 # The worktree of the configured checkout's repository that contains $PWD.
-# The list comes from that repository's own record of its worktrees. Nothing is
-# read from the git files around $PWD, because a folder from elsewhere can
-# forge them, and a command run there would build and format a flake that
-# nobody chose. A clone isn't in the list, so it doesn't count either.
+# Two things must agree: that repository lists the folder as a worktree that
+# is still in place, and the folder's own git files point back to it. The list
+# alone can be stale, because a folder made later at a deleted worktree's path
+# is still listed. The git files alone can be forged by a folder from
+# elsewhere, and a command run there would build and format a flake that
+# nobody chose. A clone isn't in the list, so it doesn't count.
 find_enclosing_worktree() {
-  local configured="$1" here list line path best=""
+  local configured="$1" here want line path candidate="" best=""
+  local candidates=()
   here="$(pwd -P)"
-  list="$(git -C "$configured" worktree list --porcelain 2>/dev/null)" || return 1
-  while IFS= read -r line; do
-    [[ "$line" == "worktree "* ]] || continue
-    path="$(cd "${line#worktree }" 2>/dev/null && pwd -P)" || continue
+  want="$(common_git_dir "$configured")" || return 1
+  # Every field ends with NUL, so a path can't add a field of its own.
+  while IFS= read -r -d '' line; do
+    case "$line" in
+      "worktree "*) candidate="${line#worktree }" ;;
+      prunable*) candidate="" ;;
+      "")
+        if [[ -n "$candidate" ]]; then candidates+=("$candidate"); fi
+        candidate=""
+        ;;
+    esac
+  done < <(git -C "$configured" worktree list --porcelain -z 2>/dev/null)
+  if [[ -n "$candidate" ]]; then candidates+=("$candidate"); fi
+  ((${#candidates[@]})) || return 1
+  for candidate in "${candidates[@]}"; do
+    path="$(cd "$candidate" 2>/dev/null && pwd -P)" || continue
     [[ "$here" == "$path" || "$here" == "$path"/* ]] || continue
     [[ -f "$path/flake.nix" ]] || continue
     # One worktree can sit inside another's folder, so the longest match wins.
     if ((${#path} > ${#best})); then best="$path"; fi
-  done <<<"$list"
+  done
   [[ -n "$best" ]] || return 1
+  [[ "$(common_git_dir "$best")" == "$want" ]] || return 1
   if [[ "$best" -ef "$configured" ]]; then best="$configured"; fi
   echo "$best"
 }
