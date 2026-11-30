@@ -9,11 +9,11 @@
 # needs, and pins one version and one hash.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "bv";
-  version = "0.29.0";
+  version = "0.29.1";
 
   src = fetchurl {
     url = "https://github.com/Dicklesworthstone/beads_viewer/releases/download/v${finalAttrs.version}/bv_${finalAttrs.version}_darwin_arm64.tar.gz";
-    hash = "sha256-NyR5Q6rVFs9met0wyUADRnPx5T+K4CTTsjxsjcYmX7A=";
+    hash = "sha256-q383QY2XLKMNQWBzbh8DeSNA3/47ZMeo+wLOo+DIYXw=";
   };
 
   # The archive has no top-level folder.
