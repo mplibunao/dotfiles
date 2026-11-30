@@ -37,7 +37,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://github.com/router-for-me/CLIProxyAPI/releases/download/v${finalAttrs.version}/CLIProxyAPI_${finalAttrs.version}_${source.suffix}.tar.gz";
-    hash = source.hash;
+    inherit (source) hash;
   };
 
   # The archive has no top-level directory. The executable stays byte-for-byte
