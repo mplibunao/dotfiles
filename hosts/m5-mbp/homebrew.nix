@@ -44,6 +44,7 @@ in
     casks = [
       # Tier 1: Development
       "android-studio" # Android IDE (JetBrains-based)
+      "antigravity-cli" # Antigravity CLI (agy); T3 Code and RepoPrompt use this binary for Gemini
       "cursor" # AI code editor
       "docker" # Container runtime
       "temurin@11" # JDK 11 for WizyEMM backend (Kotlin 1.4.20)
