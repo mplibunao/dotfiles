@@ -48,8 +48,8 @@ in
   #   - antigravity-cli: Homebrew cask (homebrew.nix) → /opt/homebrew/bin/agy
   #       T3 Code's Antigravity provider runs it through its Binary path
   #       setting, and each T3 instance keeps its own Google sign-in. The
-  #       cask's wrapper turns off agy's self-update, so update it with
-  #       `brew upgrade antigravity-cli`.
+  #       cask's wrapper turns off agy's self-update, so it updates only
+  #       through the Homebrew review in docs/architecture/operations.md.
   #
   # Why this split:
   #   - opencode: pinned upstream release keeps the RepoPrompt ACP CLI reproducible
