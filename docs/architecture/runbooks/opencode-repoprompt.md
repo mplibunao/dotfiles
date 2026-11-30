@@ -104,13 +104,15 @@ Do not encode a provider/model default in Nix and do not install external plugin
 
 `modules/llm-tools/opencode.jsonc` points the `deepseek` provider at the local proxy (`baseURL` `http://127.0.0.1:8317/v1`, `apiKey` `{env:CLIPROXY_CLIENT_KEY}`), so DeepSeek usage shows in the proxy's records. RepoPrompt CE and T3 Code both launch `opencode acp` and use this same config; nothing changes in either app. Models are `deepseek/deepseek-v4-pro` and `deepseek/deepseek-flash`. Add the DeepSeek key to the proxy first: [DeepSeek for OpenCode](cli-proxy-api.md#deepseek-for-opencode).
 
-1. A key saved by `opencode providers login` overrides `options.apiKey` in the pinned OpenCode (`packages/core/src/model-resolver.ts` at v2.2.5 drops the config `apiKey` when a stored credential exists), and an exported `DEEPSEEK_API_KEY` can do the same. A direct key would send traffic around the proxy. Log out of DeepSeek and confirm it is not listed:
+1. A key saved by `opencode auth login` overrides `options.apiKey` in the pinned OpenCode (`packages/core/src/model-resolver.ts` at v2.4.3 drops the config `apiKey` when a stored credential exists), and an exported `DEEPSEEK_API_KEY` can do the same. A direct key would send traffic around the proxy. Log out of DeepSeek and confirm it isn't listed:
 
    ```fish
-   opencode providers logout deepseek
-   opencode providers list
+   opencode auth logout deepseek
+   opencode auth list
    set -q DEEPSEEK_API_KEY; and echo 'DEEPSEEK_API_KEY is set in this shell; remove it from your fish config'
    ```
+
+   If the logout opens an account picker, select the DeepSeek account.
 
 2. After the switch, quit and reopen RepoPrompt CE and T3 Code. Each `opencode acp` process reads the config at launch, and a GUI app started before the env agent ran lacks `CLIPROXY_CLIENT_KEY` (`launchctl kickstart gui/(id -u)/com.mp.cli-proxy-env`, then relaunch it).
 3. Test, then look for the call in the dashboard at <http://127.0.0.1:8788>:
@@ -126,7 +128,7 @@ Do the client steps first, in this order, so no app keeps sending DeepSeek reque
 1. In `modules/llm-tools/opencode.jsonc`, remove `baseURL` and `apiKey` from the `deepseek` provider's `options`.
 2. Switch, following the [command ladder](../command-ladder.md#level-4-apply).
 3. Quit and reopen RepoPrompt CE and T3 Code. Each `opencode acp` process reads the config at launch, so an app that was already running keeps the proxy settings.
-4. Restore direct authentication with `opencode providers login` ([credential lifecycle](#opencode-credential-lifecycle)). Without its own DeepSeek key, OpenCode has nothing to send to DeepSeek.
+4. Restore direct authentication with `opencode auth login` ([credential lifecycle](#opencode-credential-lifecycle)). Without its own DeepSeek key, OpenCode has nothing to send to DeepSeek.
 
 Then remove the proxy's key and restart the proxy, as [DeepSeek for OpenCode](cli-proxy-api.md#deepseek-for-opencode) describes.
 
@@ -155,27 +157,27 @@ Start one read-only run with that exact ID, then wait/poll it to completion. If 
 
 ## 6. Credential commands and lifecycle
 
-Pinned `v2.2.5` provides one credential surface; `auth` aliases the canonical `providers` command:
+Pinned `v2.4.3` manages credentials with `opencode auth`:
 
-| Action | Canonical command | Alias |
-|---|---|---|
-| Login | `opencode providers login` | `opencode auth login` |
-| List configured providers | `opencode providers list` | `opencode auth list` |
-| Remove a local credential | `opencode providers logout [provider]` | `opencode auth logout [provider]` |
+| Action | Command |
+|---|---|
+| Login | `opencode auth login [integration]` |
+| List configured providers | `opencode auth list` |
+| Remove a local credential | `opencode auth logout [integration] [credential]` |
 
-For logout, omitting `[provider]` opens the interactive provider picker; supplying it removes that provider's local OpenCode credential directly. Local logout does not revoke an upstream API key or OAuth grant: provider-side revocation is a separate required transition when removing access. RepoPrompt **Sign Out** only clears RepoPrompt-side connection, polling, and model state. Nix rollback and package removal do not remove local credentials or revoke provider access. The OpenCode TUI `/connect` command remains an alternate management surface.
+For logout, omitting `[credential]` opens an account picker. Local logout doesn't revoke an upstream API key. It revokes an OAuth grant only for integrations that support revocation, such as Sign in with ChatGPT. For every other credential, revoke access at the provider when you remove it. RepoPrompt **Sign Out** only clears RepoPrompt-side connection, polling, and model state. A Nix rollback or package removal leaves local credentials and provider access in place. The OpenCode TUI `/connect` command remains an alternate management surface.
 
-OpenCode stores credentials in `${XDG_DATA_HOME:-$HOME/.local/share}/opencode/auth.json` and should create the file with owner-only permissions. Check metadata without printing contents:
+OpenCode stores credentials in the `credential` table of `${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db`, and restricts that file to its owner each time it opens it. It reads a legacy `auth.json` in the same folder only when it creates a new database. Check metadata without printing contents:
 
 ```bash
-auth_file="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/auth.json"
-[ ! -e "$auth_file" ] || stat -f '%Su %Sp %N' "$auth_file"
+db_file="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db"
+[ ! -e "$db_file" ] || ls -l "$db_file"
 ```
 
 - Generate and revoke keys at the provider. Never store them in this repository, Nix expressions, or the Nix store.
 - Rotate by creating a replacement credential, logging in, refreshing/testing RepoPrompt, verifying a real run, and only then revoking the old provider key.
 - If ownership or permissions become broader than user-only, stop using the credential, restore `0600`, identify the writer, and rotate it.
-- Do not hand-edit `auth.json` without a protected backup. Do not delete other providers or non-credential session/history/database data during rotation.
+- Change credentials with `opencode auth`, not by editing `opencode.db`. Don't delete other providers' credentials or session and history data during rotation.
 
 <a id="opencode-ephemeral-mcp"></a>
 
@@ -224,8 +226,9 @@ The source URL continues to name the configured OpenCode version tag until it is
 3. Run `nix flake update opencode` only.
 4. Empty `nodeModulesHashes` in `packages/opencode/default.nix` and build. If the build fails with a hash mismatch for `opencode-node_modules`, add the reported `got:` hash for that platform and build again ([ADR-025](../../decisions/025-opencode-node-modules-hash-override.md)).
 5. Review `flake.lock`, build, dry-run, and recheck collisions.
-6. Obtain explicit approval before activation.
-7. After activation, rerun RepoPrompt Test Connection and one direct `agent_run` smoke test.
+6. Stop OpenCode's background service with `opencode service stop` while the old version is still installed. Commands such as `opencode run` and `opencode auth list` start that service and leave it running. The new version's commands fail with `Managed service port ... is already in use` while an old-version service listens on that port. `opencode acp` starts a private server and isn't affected.
+7. Obtain explicit approval before activation.
+8. After activation, rerun RepoPrompt Test Connection and one direct `agent_run` smoke test.
 
 After any RepoPrompt CE cask upgrade, perform the same UI and direct MCP revalidation even when the OpenCode pin did not change.
 
