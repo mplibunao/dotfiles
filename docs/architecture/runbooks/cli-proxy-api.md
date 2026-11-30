@@ -303,4 +303,8 @@ The line that starts with `['claude-cli/` has the three values. `claude -p` send
 
 ## Upgrade CLIProxyAPI
 
-Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form. Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.
+Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form.
+
+Before the build, compare the release's built-in Claude Code version with the one in `upstream.claude.header-defaults` in [`api.nix`](../../../modules/cli-proxy/api.nix). The configured values replace the built-in ones, so a configured version older than the built-in one keeps every request at the older version. Read the built-in version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`, since the release notes don't always announce a change to it. If the built-in version is newer, measure and update all three configured values as [Claude Code fingerprint](#claude-code-fingerprint) describes. Either way, update the proxy and Claude Code versions that section and the comment above `configText` in `api.nix` name.
+
+Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.
