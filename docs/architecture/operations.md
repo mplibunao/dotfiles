@@ -62,10 +62,10 @@ Merge as [`AGENTS.md`](../../AGENTS.md#rules) allows.
 Homebrew packages aren't in `flake.lock`, and activation never upgrades them, because [`homebrew.nix`](../../hosts/m5-mbp/homebrew.nix) sets `autoUpdate` and `upgrade` to `false`. List what needs review, from the root of the checkout whose `homebrew.nix` you review:
 
 ```bash
-scripts/nix-ops homebrew-review --host m5-mbp --refresh
+scripts/nix-ops homebrew-review --host m5-mbp --refresh --nix-root "$PWD"
 ```
 
-The path runs that checkout's copy of the script. The `nix-ops` on the `PATH` is the live checkout's copy, which can be on another branch. `--refresh` runs `brew update` first. That updates Homebrew itself and its tap clones, and it migrates an installed package that Homebrew renamed. It upgrades no package. Report a migration that it prints. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
+The path runs that checkout's copy of the script. The `nix-ops` on the `PATH` is the live checkout's copy, which can be on another branch. `--nix-root "$PWD"` makes it evaluate that checkout's flake, in a clone as well. `--refresh` runs `brew update` first. That updates Homebrew itself and its tap clones, and it migrates an installed package that Homebrew renamed. It upgrades no package. Report a migration that it prints. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
 
 - **Declared but not installed:** report each one.
 - **Update available:** report each row as an upgrade candidate.

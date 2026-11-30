@@ -8,11 +8,11 @@
 #   nix-locate [--nix-root|--dotfiles-root|--json]
 #
 # Precedence:
-#   1) The checkout of this repository that contains $PWD, which can be a
-#      worktree or a clone
-#   2) $DOTFILES_DIR, when set (an error if it has no flake.nix)
-#   3) ~/Projects/personal/dotfiles (default location, if it holds flake.nix)
-#   4) Walk up from $PWD until a flake.nix is found (fallback)
+#   1) The configured checkout: $DOTFILES_DIR when set (an error if it has no
+#      flake.nix), else ~/Projects/personal/dotfiles when it holds flake.nix.
+#   2) The git worktree of that checkout's repository that contains $PWD,
+#      when there is one. It replaces 1).
+#   3) With no configured checkout, walk up from $PWD to a flake.nix.
 
 set -euo pipefail
 
@@ -69,35 +69,55 @@ find_by_walking_up() {
   return 1
 }
 
-# A checkout of this repository has flake.nix and this script. A flake.nix
-# alone isn't enough, because another project's flake must not become the root.
-find_enclosing_checkout() {
-  local dir="$PWD"
-  while [[ "$dir" != "/" ]]; do
-    if [[ -f "$dir/flake.nix" && -f "$dir/scripts/nix-locate" ]]; then
-      echo "$dir"
+# The git directory that a repository's worktrees share, as a physical path.
+common_git_dir() {
+  local common
+  common="$(git -C "$1" rev-parse --git-common-dir 2>/dev/null)" || return 1
+  [[ -n "$common" ]] || return 1
+  (cd "$1" && cd "$common" && pwd -P)
+}
+
+# The worktree of the configured checkout's repository that contains $PWD. A
+# clone from elsewhere doesn't count: a command run there would build and
+# format a flake that nobody chose. A repository nested inside the worktree is
+# skipped, and the search goes on above it.
+find_enclosing_worktree() {
+  local configured="$1" from="$PWD" want top got
+  want="$(common_git_dir "$configured")" || return 1
+  while top="$(git -C "$from" rev-parse --show-toplevel 2>/dev/null)"; do
+    if [[ -f "$top/flake.nix" ]] && got="$(common_git_dir "$top")" && [[ "$got" == "$want" ]]; then
+      echo "$top"
       return 0
     fi
-    dir="$(dirname "$dir")"
+    [[ "$top" != "/" ]] || break
+    from="$(dirname "$top")"
   done
   return 1
 }
 
 nix_root=""
 dotfiles_root=""
-
-# The checkout a command runs in comes before DOTFILES_DIR, because Home
-# Manager sets that variable to the live checkout in every shell.
-if nix_root="$(find_enclosing_checkout)"; then
-  :
-elif [[ -n "${DOTFILES_DIR:-}" ]]; then
+configured=""
+if [[ -n "${DOTFILES_DIR:-}" ]]; then
   if [[ ! -f "$DOTFILES_DIR/flake.nix" ]]; then
     echo "Error: DOTFILES_DIR is $DOTFILES_DIR, which has no flake.nix." >&2
     exit 1
   fi
-  nix_root="$DOTFILES_DIR"
+  configured="$DOTFILES_DIR"
 elif [[ -f "$HOME/Projects/personal/dotfiles/flake.nix" ]]; then
-  nix_root="$HOME/Projects/personal/dotfiles"
+  configured="$HOME/Projects/personal/dotfiles"
+fi
+
+if [[ -n "$configured" ]]; then
+  # Home Manager sets DOTFILES_DIR to the live checkout in every shell.
+  if ! nix_root="$(find_enclosing_worktree "$configured")"; then
+    nix_root="$configured"
+    # A copy of this repository that wasn't picked gets a notice. The caller
+    # probably expects the command to act on the folder it runs in.
+    if near="$(find_by_walking_up)" && [[ -f "$near/scripts/nix-locate" && ! "$near" -ef "$configured" ]]; then
+      echo "nix-locate: using $configured, not $near. Pass --nix-root to choose a checkout." >&2
+    fi
+  fi
 elif ! nix_root="$(find_by_walking_up)"; then
   echo "Error: could not locate a Nix flake root." >&2
   echo "Tried ~/Projects/personal/dotfiles and walking up from \$PWD." >&2
