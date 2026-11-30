@@ -8,9 +8,11 @@
 #   nix-locate [--nix-root|--dotfiles-root|--json]
 #
 # Precedence:
-#   1) $DOTFILES_DIR, when set (an error if it has no flake.nix)
-#   2) ~/Projects/personal/dotfiles (default location, if it holds flake.nix)
-#   3) Walk up from $PWD until a flake.nix is found (fallback)
+#   1) The checkout of this repository that contains $PWD, which can be a
+#      worktree or a clone
+#   2) $DOTFILES_DIR, when set (an error if it has no flake.nix)
+#   3) ~/Projects/personal/dotfiles (default location, if it holds flake.nix)
+#   4) Walk up from $PWD until a flake.nix is found (fallback)
 
 set -euo pipefail
 
@@ -67,10 +69,28 @@ find_by_walking_up() {
   return 1
 }
 
+# A checkout of this repository has flake.nix and this script. A flake.nix
+# alone isn't enough, because another project's flake must not become the root.
+find_enclosing_checkout() {
+  local dir="$PWD"
+  while [[ "$dir" != "/" ]]; do
+    if [[ -f "$dir/flake.nix" && -f "$dir/scripts/nix-locate" ]]; then
+      echo "$dir"
+      return 0
+    fi
+    dir="$(dirname "$dir")"
+  done
+  return 1
+}
+
 nix_root=""
 dotfiles_root=""
 
-if [[ -n "${DOTFILES_DIR:-}" ]]; then
+# The checkout a command runs in comes before DOTFILES_DIR, because Home
+# Manager sets that variable to the live checkout in every shell.
+if nix_root="$(find_enclosing_checkout)"; then
+  :
+elif [[ -n "${DOTFILES_DIR:-}" ]]; then
   if [[ ! -f "$DOTFILES_DIR/flake.nix" ]]; then
     echo "Error: DOTFILES_DIR is $DOTFILES_DIR, which has no flake.nix." >&2
     exit 1

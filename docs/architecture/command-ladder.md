@@ -2,7 +2,7 @@
 
 How to check a change before it reaches the live system. Every change follows the same order: edit the Nix files, evaluate, build and compare the build with the live system, and then propose the apply step. Stop at the build unless I approve the dry-run (level 3) or the switch (level 4). [`AGENTS.md`](../../AGENTS.md) states how I approve a switch, the rule to switch a change from its branch before the merge, and the rule to stage new files first.
 
-Run the commands from the repository root. `nix-verify` runs levels 0 to 2 by default, and it never runs level 4. Its `--to 3` option runs the level 3 dry-run without `sudo`, which nix-darwin refuses, so don't run `nix-verify` past level 2. It takes the host from `hostname -s` unless given `--host`, and this Mac's own host name isn't `m5-mbp`, so pass it explicitly. `nix-ops` has the same default. `--nix-root "$PWD"` makes `nix-verify` use the checkout you are in. [Level 1](#level-1-format-and-lint) explains how it picks a root without that flag.
+Run the commands from the repository root. `nix-verify` runs levels 0 to 2 by default, and it never runs level 4. Its `--to 3` option runs the level 3 dry-run without `sudo`, which nix-darwin refuses, so don't run `nix-verify` past level 2. It takes the host from `hostname -s` unless given `--host`, and this Mac's own host name isn't `m5-mbp`, so pass it explicitly. `nix-ops` has the same default. [Level 1](#level-1-format-and-lint) says which checkout they work on and why the examples pass `--nix-root "$PWD"`.
 
 ```sh
 nix-verify --host m5-mbp --nix-root "$PWD"               # levels 0-2
@@ -28,7 +28,7 @@ nix-verify --host m5-mbp --level 1 --nix-root "$PWD"
 
 This is the way to format the repository. `--level 1` runs level 0 first (the flake check from [Level 0](#level-0-evaluate), without a build), then `nixfmt` on the tracked `.nix` files, `statix check .` for lint warnings, and `deadnix .` for unused bindings. `nixfmt` rewrites files in place, so read the diff after it runs. Add `--print-only` to see the commands first.
 
-Without `--nix-root "$PWD"`, `nix-verify` works on the checkout in `$DOTFILES_DIR`, or on the live checkout `~/Projects/personal/dotfiles` when that variable is unset, even when you run it from another checkout or a worktree ([`scripts/nix-locate`](../../scripts/nix-locate)). It formats only tracked regular `.nix` files, because the checkout can hold ignored local files and symlinks that `nixfmt` must not rewrite.
+Without `--nix-root`, `nix-verify` and `nix-ops` work on the checkout that contains the current directory, which can be a worktree or a clone. Outside a checkout they work on the one in `$DOTFILES_DIR`, or on the live checkout `~/Projects/personal/dotfiles` when that variable is unset ([`scripts/nix-locate`](../../scripts/nix-locate)). The examples pass `--nix-root "$PWD"` anyway. The command on the `PATH` is the live checkout's copy of the script, and a live checkout on an older branch still picks `$DOTFILES_DIR` first. `nix-verify` formats only tracked regular `.nix` files, because the checkout can hold ignored local files and symlinks that `nixfmt` must not rewrite.
 
 ## Level 2: build
 
@@ -84,7 +84,7 @@ Where the harness has no private prompt, the agent waits for me to say "apply", 
 3. Switch from the branch ([level 4](#level-4-apply)).
 4. Check the behavior the change is for. If the check fails, the pull request isn't ready to merge.
 
-Use one absolute flake path for the build and the switch, and compare the `result` that build wrote, so all three act on the same checkout. `.#m5-mbp` depends on the current directory, and `nix-verify` builds `$DOTFILES_DIR` or the live checkout unless `--nix-root` names another ([level 1](#level-1-format-and-lint)).
+Use one absolute flake path for the build and the switch, and compare the `result` that build wrote, so all three act on the same checkout. `.#m5-mbp` depends on the current directory, and so does `nix-verify` unless `--nix-root` names a checkout ([level 1](#level-1-format-and-lint)).
 
 Home Manager links the Fish functions and `scripts/` to the live checkout ([ADR-019](../decisions/019-store-managed-file-mappings-by-default.md)). Checking out a branch there makes its versions of those files live at once, before any switch, and a rollback doesn't restore them. A branch that changes them can only be tested from the live checkout. Check it out there without asking me first, build, and open the password prompt straight away. Say in the prompt that the live checkout is on the branch. If I dismiss the prompt or don't answer it within ten minutes, put the live checkout back on the commit it was on.
 
