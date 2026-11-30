@@ -82,6 +82,20 @@ Leave `repoprompt/repoprompt-ce/repoprompt-ce` out of the recommendations. The i
 
 After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade [--cask] <name>`. The variable stops the upgrade from pulling newer metadata first. Run it with `--dry-run` first to see what else it would upgrade, and run the review again if Homebrew was refreshed after the report. A third-party package then gets the checks in [Supply-chain verification](gui-apps.md#supply-chain-verification-third-party-taps). Rolling back the Darwin generation doesn't restore a Homebrew version.
 
+A cask that installs with a macOS package installer needs `sudo`, as `blackhole-2ch` and `temurin@11` do. Homebrew runs `sudo` itself, so the password can't go on standard input the way [level 4](command-ladder.md#level-4-apply) passes it for a switch. Open the same private password prompt, say in it that the password is for a Homebrew upgrade, and give `sudo` the password through an askpass program:
+
+```sh
+askpass="$(mktemp -d)/askpass"
+printf '#!/bin/sh\nexec /bin/cat "%s"\n' "$file" > "$askpass"
+chmod 700 "$askpass"
+sudo -k
+SUDO_ASKPASS="$askpass" HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade --cask <name>
+sudo -k
+rm -rf "$(dirname "$askpass")" "$file"
+```
+
+`$file` is the file the prompt delivered the password in. The program contains the path of that file, not the password. `brew` clears its environment and keeps `SUDO_ASKPASS` but not a variable of your own, so a program that reads the path from one gets nothing, and the upgrade fails.
+
 ---
 
 ## Pinned Package Review
