@@ -1,8 +1,8 @@
 # Command ladder
 
-How to check a change before it reaches the live system. Every change follows the same order: edit the Nix files, evaluate, build and compare the build with the live system, and then propose the apply step. Stop at the build unless I approve the dry-run (level 3) or the switch (level 4). [`AGENTS.md`](../../AGENTS.md) states how I approve a switch, the rule to switch a change from its branch before the merge, and the rule to stage new files first.
+How to check a change before it reaches the live system. Every change follows the same order: edit the Nix files, evaluate, build and compare the build with the live system, and then propose the apply step. Stop at the build or the level 3 dry run unless I approve the switch (level 4). [`AGENTS.md`](../../AGENTS.md) states how I approve a switch, the rule to switch a change from its branch before the merge, and the rule to stage new files first.
 
-Run the commands from the repository root. `nix-verify` runs levels 0 to 2 by default, and it never runs level 4. Its `--to 3` option runs the level 3 dry-run without `sudo`, which nix-darwin refuses, so don't run `nix-verify` past level 2. It takes the host from `hostname -s` unless given `--host`, and this Mac's own host name isn't `m5-mbp`, so pass it explicitly. `nix-ops` has the same default. [Level 1](#level-1-format-and-lint) says which checkout they work on and why the examples pass `--nix-root "$PWD"`.
+Run the commands from the repository root. `nix-verify` runs levels 0 to 2 by default, `--to 3` adds the level 3 dry run, and it never runs level 4. It takes the host from `hostname -s` unless you pass `--host`. This Mac's own host name isn't `m5-mbp`, so always pass `--host m5-mbp`. `nix-ops` has the same default. [Level 1](#level-1-format-and-lint) says which checkout they work on and why the examples pass `--nix-root "$PWD"`.
 
 ```sh
 nix-verify --host m5-mbp --nix-root "$PWD"               # levels 0-2
@@ -48,13 +48,20 @@ If the build removes a package the change didn't intend to remove, stop. The bra
 
 Run the comparison in the directory where that build wrote `result`, straight after the build. `nix-verify` builds but doesn't run the comparison. The comparison shows Nix packages only. Check [`hosts/m5-mbp/homebrew.nix`](../../hosts/m5-mbp/homebrew.nix) separately, because a switch uninstalls Homebrew packages that it no longer declares. Files linked to the checkout are outside the comparison too. A first install has no live system to compare with. The `/bootstrap` command covers that case.
 
-## Level 3: dry-run
+## Level 3: Home Manager dry run
 
 ```sh
-sudo darwin-rebuild switch --dry-run --flake .#m5-mbp
+nix-verify --host m5-mbp --to 3 --nix-root "$PWD"
 ```
 
-Shows what activation would do without applying it. The dry-run needs `sudo`, because nix-darwin refuses `darwin-rebuild switch` without root, `--dry-run` included. It also needs its own approval, and a password typed for a dry-run doesn't approve a switch.
+Level 3 runs the build's Home Manager activation as the current user with `DRY_RUN=1`, the way nix-darwin runs it during a switch. The output lists the files it would link and the steps it would run. Home Manager's own checks run as well, among them the check for a [file in the way](troubleshooting.md#file-is-in-the-way). It doesn't change anything or need `sudo`. Add `--print-only` to see the commands.
+
+No command previews the nix-darwin half of a switch, so don't run either of these to preview one:
+
+- `darwin-rebuild switch --dry-run` passes `--dry-run` only to the build. It then sets the system profile and activates the system, and only Home Manager honors the flag.
+- `darwin-rebuild check` activates the system as well. Its activation script starts with `#!/usr/bin/env -i`, which clears the `checkActivation` variable meant to stop it.
+
+The [level 2](#level-2-build) comparison and the `homebrew.nix` review are the checks for that half.
 
 ## Level 4: apply
 
@@ -92,7 +99,8 @@ Home Manager links the Fish functions and `scripts/` to the live checkout ([ADR-
 
 - Every new file is staged with `git add`.
 - `nix flake check --no-build --all-systems` passes.
-- `darwin-rebuild build` succeeds. Home Manager checks for files in the way only during activation, so a clean build doesn't rule out a collision ([Troubleshooting](troubleshooting.md#file-is-in-the-way)).
+- `darwin-rebuild build` succeeds.
+- The [level 3](#level-3-home-manager-dry-run) dry run finishes without an error. A clean build doesn't rule out a [file in the way](troubleshooting.md#file-is-in-the-way), and the dry run checks for one.
 - `nix store diff-closures` against the live system doesn't show a package removed by accident.
 - The commit message describes the change.
 
@@ -106,5 +114,5 @@ Home Manager links the Fish functions and `scripts/` to the live checkout ([ADR-
 | Dead code | `deadnix .` | No |
 | Build | `darwin-rebuild build --flake .#m5-mbp` | No |
 | Compare | `nix store diff-closures /run/current-system ./result` | No |
-| Dry-run | `sudo darwin-rebuild switch --dry-run --flake .#m5-mbp` | No; needs `sudo` and its own approval |
+| Dry run (Home Manager) | `nix-verify --host m5-mbp --to 3 --nix-root "$PWD"` | No |
 | Apply | `sudo darwin-rebuild switch --flake .#m5-mbp` | Yes; needs my approval |

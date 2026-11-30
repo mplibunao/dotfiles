@@ -14,7 +14,7 @@
 #   0: nix flake check --no-build
 #   1: nixfmt/statix/deadnix (only if installed)
 #   2: darwin-rebuild build --flake .#HOST
-#   3: darwin-rebuild switch --dry-run --flake .#HOST
+#   3: Home Manager activation from the build, with DRY_RUN=1
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ Usage: nix-verify [options]
 
 Options:
   --to N              Run ladder up to level N (0-3). Default: 2
-  --level N           Run exactly level N (0-3). Conflicts with --to
+  --level N           Run levels 0 through N (0-3), like --to. Conflicts with --to
   --host HOST         Hostname for flake target (default: hostname -s)
   --nix-root PATH     Override nix flake root directory
   --print-only        Print commands without running them
@@ -36,7 +36,8 @@ Options:
 
 Notes:
   - This script never runs 'darwin-rebuild switch' (apply).
-  - For level 3, it runs 'switch --dry-run' (no sudo, no apply).
+  - For level 3, it runs the build's Home Manager activation with DRY_RUN=1,
+    which changes nothing and needs no sudo.
 EOF
 }
 
@@ -169,6 +170,28 @@ if [[ "$allow_untracked" != "true" && -n "$repo_root" ]]; then
   fi
 fi
 
+# Level 3. Runs the build's Home Manager activation the way nix-darwin's
+# switch does, but with DRY_RUN=1, so it prints what it would change and
+# changes nothing. `darwin-rebuild switch --dry-run` and `darwin-rebuild check`
+# both activate the nix-darwin half, so neither is a dry run
+# (docs/architecture/command-ladder.md, level 3).
+home_manager_dry_run() {
+  local hm=".#darwinConfigurations.${host}.config.home-manager"
+  local user="${USER:-$(id -un)}"
+  if [[ "$print_only" == "true" ]]; then
+    run nix eval --raw "${hm}.backupFileExtension" --apply 'x: if x == null then "" else x'
+    run nix build --no-link --print-out-paths "${hm}.users.${user}.home.activationPackage"
+    run env DRY_RUN=1 'HOME_MANAGER_BACKUP_EXT=<backupFileExtension, when set>' '<activationPackage>/activate' --driver-version 1
+    return 0
+  fi
+  local ext activation
+  ext="$(nix eval --raw "${hm}.backupFileExtension" --apply 'x: if x == null then "" else x')"
+  activation="$(nix build --no-link --print-out-paths "${hm}.users.${user}.home.activationPackage")"
+  local env_args=(DRY_RUN=1)
+  [[ -n "$ext" ]] && env_args+=("HOME_MANAGER_BACKUP_EXT=${ext}")
+  env "${env_args[@]}" "${activation}/activate" --driver-version 1
+}
+
 darwin_rebuild() {
   if have darwin-rebuild; then
     run darwin-rebuild "$@"
@@ -228,7 +251,7 @@ darwin_rebuild() {
         darwin_rebuild build --flake ".#${host}"
         ;;
       3)
-        darwin_rebuild switch --dry-run --flake ".#${host}"
+        home_manager_dry_run
         ;;
       *)
         echo "Error: internal: unexpected level: $lvl" >&2
