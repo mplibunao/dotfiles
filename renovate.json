@@ -2,5 +2,34 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "nix": {
+    "enabled": true,
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": [
+        "* 0-5 1 * *"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Flake inputs change only through the monthly lock file maintenance pull request. Without this rule, nixpkgs gets a pull request of its own and Renovate tries to move the commit that nixpkgs-pre2611 is pinned to.",
+      "matchManagers": [
+        "nix"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest",
+        "rollback",
+        "bump",
+        "replacement"
+      ],
+      "enabled": false
+    }
   ]
 }
