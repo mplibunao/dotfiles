@@ -32,7 +32,7 @@ git commit -m "chore: update flake inputs" flake.lock
 Check what changed:
 
 ```bash
-git diff main -- flake.lock
+git diff origin/main...HEAD -- flake.lock
 ```
 
 Key things to look for:
@@ -65,11 +65,11 @@ Homebrew packages aren't in `flake.lock`, and activation never upgrades them, be
 nix-ops homebrew-review --host m5-mbp --refresh
 ```
 
-`--refresh` runs `brew update` first, which updates Homebrew itself and its tap clones and upgrades no package. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
+`--refresh` runs `brew update` first. That updates Homebrew itself and its tap clones, and it migrates an installed package that Homebrew renamed. It upgrades no package. Report a migration that it prints. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
 
 - **Declared but not installed:** report each one.
 - **Update available:** report each row as an upgrade candidate.
-- **Third-party packages:** for a row marked `recipe changed`, read the log and the diff of its range, which [ADR-016](../decisions/016-homebrew-formulae-for-third-party-tap-tools.md) requires after a tap update. Check the source URL, the checksum, the dependencies, and the install hooks, and link the release notes. A row whose result ends in `review manually` has no usable starting commit, so read its recipe by hand.
+- **Third-party packages:** for a row marked `recipe changed`, read the log and the diff of its range, which [ADR-016](../decisions/016-homebrew-formulae-for-third-party-tap-tools.md) requires after a tap update. Check the source URL, the checksum, the dependencies, and the install hooks, and link the release notes. A row whose result ends in `review manually` couldn't be compared, so read its recipe by hand.
 
   ```bash
   git -C "$(brew --repo <tap>)" log --date=short --format='%h %an %ad %s' <range> -- <recipe file>
@@ -80,7 +80,7 @@ nix-ops homebrew-review --host m5-mbp --refresh
 
 Leave `repoprompt/repoprompt-ce/repoprompt-ce` out of the recommendations. The installed RepoPrompt CE is my own build, and the cask's version says nothing about it.
 
-After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade [--cask] <name>`. The variable makes the upgrade install the version that was reviewed. A third-party package then gets the checks in [Supply-chain verification](gui-apps.md#supply-chain-verification-third-party-taps). Rolling back the Darwin generation doesn't restore a Homebrew version.
+After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade [--cask] <name>`. The variable stops the upgrade from pulling newer metadata first. Add `--dry-run` to see what else the upgrade would change, and run the review again if Homebrew was refreshed after the report. A third-party package then gets the checks in [Supply-chain verification](gui-apps.md#supply-chain-verification-third-party-taps). Rolling back the Darwin generation doesn't restore a Homebrew version.
 
 ---
 
