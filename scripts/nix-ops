@@ -6,6 +6,7 @@
 #
 # Safe-by-default:
 # - status/verify/generations run immediately
+# - homebrew-review only reads, unless --refresh asks for `brew update`
 # - update-inputs requires --yes
 # - rollback/gc require --apply and an interactive confirmation
 # - switch is never executed (prints command only)
@@ -26,6 +27,7 @@ Commands:
   verify [nix-verify args...]     Run verification ladder (safe)
   update-inputs [--yes] [--input NAME] [--build]   Update flake.lock (repo mutation)
   generations                     List nix-darwin generations (safe)
+  homebrew-review [--refresh]     List declared Homebrew packages to review (read-only; --refresh runs brew update first)
   rollback [--apply]              Print rollback commands; apply with confirmation
   gc [--apply]                    Print GC commands; apply with confirmation
   switch                          Print switch command only (never executed)
@@ -63,6 +65,101 @@ confirm_or_die() {
     echo "Aborted." >&2
     exit 2
   fi
+}
+
+# Prints the lists that the Homebrew review in docs/architecture/operations.md
+# reads. Only declared packages appear, because activation uninstalls the rest.
+homebrew_review() {
+  local flake_root="$1" flake_host="$2" refresh="$3"
+  local tool
+  for tool in brew git jq nix; do
+    if ! have "$tool"; then
+      echo "Error: $tool not found" >&2
+      exit 1
+    fi
+  done
+
+  if [[ "$refresh" == "true" ]]; then
+    run brew update
+  else
+    echo "Homebrew's metadata was not refreshed, so available versions can be stale. --refresh runs 'brew update' first."
+  fi
+  # A later brew call must not pull the taps again: the tap commits read below
+  # would then be newer than the versions already printed.
+  export HOMEBREW_NO_AUTO_UPDATE=1
+
+  local declared name
+  local brews=() casks=()
+  declared="$(nix eval --json --no-write-lock-file \
+    "$flake_root#darwinConfigurations.$flake_host.config.homebrew" \
+    --apply 'h: { brews = map (b: b.name) h.brews; casks = map (c: c.name) h.casks; }')"
+  while IFS= read -r name; do brews+=("$name"); done < <(jq -r '.brews[]' <<<"$declared")
+  while IFS= read -r name; do casks+=("$name"); done < <(jq -r '.casks[]' <<<"$declared")
+
+  # `brew outdated` names a tap cask by its short token and a renamed cask by
+  # its new token. Matching declared names against it directly would miss
+  # both, so every declared name is resolved through `brew info` first.
+  local info
+  info="$(
+    {
+      if ((${#brews[@]})); then brew info --json=v2 --formula "${brews[@]}"; fi
+      if ((${#casks[@]})); then brew info --json=v2 --cask "${casks[@]}"; fi
+    } | jq -s -c '{formulae: [.[].formulae[]], casks: [.[].casks[]]}'
+  )"
+
+  echo "== Declared but not installed"
+  jq -r '(.formulae[] | select(.installed == []) | .full_name),
+    (.casks[] | select(.installed == null) | .full_token)' <<<"$info"
+
+  echo "== Update available: name, installed, available"
+  brew outdated --json=v2 | jq -r \
+    --argjson declared "$(jq -c '[.formulae[].full_name, .casks[].token]' <<<"$info")" '
+    (.formulae[], .casks[]) | select(.name | IN($declared[]))
+    | [.name, (.installed_versions | join(",")), .current_version] | @tsv'
+
+  # The range starts at the tap commit in the install receipt, so it also
+  # covers a recipe that changed without a version bump.
+  echo "== Third-party packages: name, tap, recipe file, tap commits (installed..current), result, homepage"
+  local tap recipe receipt homepage repo from to range result
+  jq -r --arg cellar "$(brew --cellar)" --arg caskroom "$(brew --caskroom)" '
+    (.formulae[] | select(.installed != [])
+       | [.full_name, .tap, .ruby_source_path,
+          "\($cellar)/\(.name)/\(.linked_keg // .installed[-1].version)/INSTALL_RECEIPT.json", .homepage]),
+    (.casks[] | select(.installed != null)
+       | [.full_token, .tap, .ruby_source_path,
+          "\($caskroom)/\(.token)/.metadata/INSTALL_RECEIPT.json", .homepage])
+    | select(.[1] | IN("homebrew/core", "homebrew/cask") | not) | @tsv' <<<"$info" |
+    while IFS=$'\t' read -r name tap recipe receipt homepage; do
+      repo="$(brew --repo "$tap")"
+      from="$(jq -r '.source.tap_git_head // empty' "$receipt" 2>/dev/null || true)"
+      to="$(git -C "$repo" rev-parse HEAD)"
+      if [[ -z "$from" ]]; then
+        range="-"
+        result="no recorded tap commit, review manually"
+      elif ! git -C "$repo" cat-file -e "${from}^{commit}" 2>/dev/null; then
+        range="-"
+        result="recorded commit not in the tap clone, review manually"
+      elif git -C "$repo" diff --quiet "$from" "$to" -- "$recipe"; then
+        range="${from:0:7}..${to:0:7}"
+        result="recipe unchanged"
+      else
+        range="${from:0:7}..${to:0:7}"
+        result="recipe changed"
+      fi
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$tap" "$recipe" "$range" "$result" "$homepage"
+    done
+
+  # `brew outdated` leaves out a cask that updates itself, and the app can be
+  # newer than its receipt.
+  echo "== Self-updating apps: cask, app version, receipt version, available version"
+  local token app installed available actual
+  jq -r '.casks[] | select(.auto_updates)
+    | [.token, ([.artifacts[] | objects | .app? | select(.) | .[0]] | first // "-"),
+       (.installed // "-"), .version] | @tsv' <<<"$info" |
+    while IFS=$'\t' read -r token app installed available; do
+      actual="$(defaults read "/Applications/$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)"
+      printf '%s\tapp %s\treceipt %s\tavailable %s\n' "$token" "$actual" "$installed" "$available"
+    done
 }
 
 host="$(hostname -s 2>/dev/null || hostname)"
@@ -200,6 +297,20 @@ case "$cmd" in
         run nix run nix-darwin#darwin-rebuild -- --list-generations
       fi
     )
+    ;;
+
+  homebrew-review)
+    refresh="false"
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --refresh) refresh="true"; shift ;;
+        *)
+          echo "Error: unknown homebrew-review arg: $1" >&2
+          exit 2
+          ;;
+      esac
+    done
+    homebrew_review "$nix_root" "$host" "$refresh"
     ;;
 
   rollback)
