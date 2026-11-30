@@ -4,6 +4,10 @@
 # release executable is a Bun-compiled binary that loads libsql.node,
 # keyring.node, workerd, the WASM modules, and worker-bundler/ from the folder
 # holding its real path, so the whole archive stays together under lib/.
+#
+# Don't change the version on its own. The upgrade has steps before the
+# switch, under "Upgrade" in
+# ~/Projects/personal/ai/claude-toolkit/mcp-configs/executor-gateway.md.
 {
   lib,
   stdenvNoCC,

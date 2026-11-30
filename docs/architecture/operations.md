@@ -82,11 +82,27 @@ Leave `repoprompt/repoprompt-ce/repoprompt-ce` out of the recommendations. The i
 
 After I approve a package, upgrade it by name with `HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade [--cask] <name>`. The variable stops the upgrade from pulling newer metadata first. Run it with `--dry-run` first to see what else it would upgrade, and run the review again if Homebrew was refreshed after the report. A third-party package then gets the checks in [Supply-chain verification](gui-apps.md#supply-chain-verification-third-party-taps). Rolling back the Darwin generation doesn't restore a Homebrew version.
 
+A cask that installs with a macOS package installer needs `sudo`, as `blackhole-2ch` and `temurin@11` do. Homebrew runs `sudo` itself, so the password can't go on standard input the way [level 4](command-ladder.md#level-4-apply) passes it for a switch. Open the same private password prompt, say in it that the password is for a Homebrew upgrade, and give `sudo` the password through an askpass program:
+
+```sh
+askpass="$(mktemp -d)/askpass"
+printf '#!/bin/sh\nexec /bin/cat "%s"\n' "$file" > "$askpass"
+chmod 700 "$askpass"
+sudo -k
+SUDO_ASKPASS="$askpass" HOMEBREW_NO_AUTO_UPDATE=1 brew upgrade --cask <name>
+sudo -k
+rm -rf "$(dirname "$askpass")" "$file"
+```
+
+`$file` is the file the prompt delivered the password in. The program contains the path of that file, not the password. `brew` clears its environment and keeps `SUDO_ASKPASS` but not a variable of your own, so a program that reads the path from one gets nothing, and the upgrade fails.
+
 ---
 
 ## Pinned Package Review
 
 Compare each package in [`packages/`](../../packages) that sets a `version` and a `hash`, and the `opencode` tag in [`flake.nix`](../../flake.nix), with its project's latest stable release, and report the newer releases with a link to their release notes. Leave Maven out. Its version follows WizyEMM's CI image and not Maven's releases, as the comment in [`packages/maven/default.nix`](../../packages/maven/default.nix) says. [OpenCode tag updates](#opencode-tag-updates) covers the tag.
+
+When a package has its own upgrade procedure, report the update together with the path to that procedure. [`AGENTS.md`](../../AGENTS.md#documents-by-topic) lists them under "Tools with their own procedures".
 
 ---
 
@@ -112,7 +128,7 @@ I read the report to decide what to upgrade, so for each update it says what cha
 
 - **Status:** open with each step and whether it ran, failed, or didn't run, and say why. No open Renovate pull request is a finding. A step that failed or didn't run isn't "nothing to update". When Renovate's pull request was built, give the pull request, the commit, the lock file changes, and the build result with the closure comparison.
 - **Depth:** read the release notes and this repository's configuration for an update that can change something I rely on, self-updating apps included. That means a major version or a long jump in minor versions, a tool this repository configures, or a third-party recipe whose diff changes more than its version and checksum. It also means a security fix, and an interaction that a doc here names, such as [OpenCode with RepoPrompt CE](#opencode-tag-updates). An update outside those cases gets one line.
-- **Effect and evidence:** run the read-only check that the release notes call for, and report its result. "This Mac has no Postgres.app data folder, so the release that drops PostgreSQL 13 doesn't affect it" is a result. "Check for a version 13 data folder" hands the check to me. For an update you call safe or without effect on this Mac, say what you checked. When you couldn't read the release notes or run the check, say that, and don't call the update safe.
+- **Effect and evidence:** run the read-only check that the release notes call for, and report its result. "This Mac has no Postgres.app data folder, so the release that drops PostgreSQL 13 doesn't affect it" is a result. "Check for a version 13 data folder" hands the check to me. For an update you call safe or without effect on this Mac, say what you checked. When you couldn't read the release notes or run the check, say that, and don't call the update safe. When an update leaves me a choice, such as a new default to keep or turn off, recommend one option and give the fact that decides it.
 - **Order:** first what needs my decision, each with its effect on this Mac and the action you recommend. That is an update whose check found an effect, an update under Depth that you couldn't check, an app whose version you couldn't read, and each Homebrew finding that isn't an update, such as a package that is declared but not installed, or a migration. Then the updates that are ready to approve, in three groups: Homebrew packages, which a rollback doesn't restore, then self-updating apps, then pinned packages, which need a pull request. A Homebrew or pinned update that got one line goes in the group for its kind, without a claim that it's safe. Last, as one line with their count, the self-updating apps that are current, and those that are behind but outside Depth, because their own updater brings them up to date. Leave out a group that is empty.
 
 ---

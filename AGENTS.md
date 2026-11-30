@@ -21,6 +21,6 @@ This file states the rules that appear in no other document, and for every other
 - **Updates, rollback, and disk space:** [operations](docs/architecture/operations.md), [storage](docs/architecture/storage.md).
 - **Something broke:** [troubleshooting](docs/architecture/troubleshooting.md).
 - **CI and Linux:** [cross-platform](docs/architecture/cross-platform.md).
-- **Tools with their own procedures:** [CLIProxyAPI](docs/architecture/runbooks/cli-proxy-api.md), [OpenCode](docs/architecture/runbooks/opencode-repoprompt.md), [Phone Harness](docs/architecture/runbooks/phone-harness.md), [Surf](docs/architecture/runbooks/surf-cli.md), [TinyCast](docs/architecture/tinycast.md).
+- **Tools with their own procedures:** [CLIProxyAPI](docs/architecture/runbooks/cli-proxy-api.md), [OpenCode](docs/architecture/runbooks/opencode-repoprompt.md), [Phone Harness](docs/architecture/runbooks/phone-harness.md), [Surf](docs/architecture/runbooks/surf-cli.md), [TinyCast](docs/architecture/tinycast.md). Executor's upgrade steps are in the claude-toolkit checkout, under "Upgrade" in `~/Projects/personal/ai/claude-toolkit/mcp-configs/executor-gateway.md`.
 - **Plans, ledgers, ADRs, and investigations:** [Docs and records](docs/architecture/docs-and-records.md) says which are committed and where each goes. The [decisions index](docs/decisions/README.md) lists the ADRs.
 - **Everything else:** the [architecture index](docs/architecture/index.md).
