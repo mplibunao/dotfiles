@@ -55,9 +55,9 @@ Then run the [command ladder](../command-ladder.md) through the build, and inspe
 nix path-info -rsSh ./result | grep -i opencode
 ```
 
-Then run the ladder's [level 3 dry-run](../command-ladder.md#level-3-dry-run) and record its output. On this host it needs root, so it needs `sudo` and its own approval.
+Then run the ladder's [level 3 dry run](../command-ladder.md#level-3-home-manager-dry-run) and record its output.
 
-Review formatter changes, the OpenCode lock node, the built closure, and collision checks. Only after these checks, including the dry-run, pass and the user approves the switch, run the [level 4 apply](../command-ladder.md#level-4-apply) from that checkout. Authentication starts only after this approved activation exposes the pinned CLI.
+Review formatter changes, the OpenCode lock node, the built closure, and collision checks. Only after these checks, including the dry run, pass and the user approves the switch, run the [level 4 apply](../command-ladder.md#level-4-apply) from that checkout. Authentication starts only after this approved activation exposes the pinned CLI.
 
 <a id="opencode-executable-verification"></a>
 
@@ -225,7 +225,7 @@ The source URL continues to name the configured OpenCode version tag until it is
 2. Edit the OpenCode tag in `flake.nix`.
 3. Run `nix flake update opencode` only.
 4. Empty `nodeModulesHashes` in `packages/opencode/default.nix` and build. If the build fails with a hash mismatch for `opencode-node_modules`, add the reported `got:` hash for that platform and build again ([ADR-025](../../decisions/025-opencode-node-modules-hash-override.md)).
-5. Review `flake.lock`, build, dry-run, and recheck collisions.
+5. Review `flake.lock`, build, run the level 3 dry run, and recheck collisions.
 6. Stop OpenCode's background service with `opencode service stop` while the old version is still installed. Commands such as `opencode run` and `opencode auth list` start that service and leave it running. The new version's commands fail with `Managed service port ... is already in use` while an old-version service listens on that port. `opencode acp` starts a private server and isn't affected.
 7. Obtain explicit approval before activation.
 8. After activation, rerun RepoPrompt Test Connection and one direct `agent_run` smoke test.
