@@ -59,13 +59,13 @@ Merge as [`AGENTS.md`](../../AGENTS.md#rules) allows.
 
 ## Homebrew Review
 
-Homebrew packages aren't in `flake.lock`, and activation never upgrades them, because [`homebrew.nix`](../../hosts/m5-mbp/homebrew.nix) sets `autoUpdate` and `upgrade` to `false`. List what needs review:
+Homebrew packages aren't in `flake.lock`, and activation never upgrades them, because [`homebrew.nix`](../../hosts/m5-mbp/homebrew.nix) sets `autoUpdate` and `upgrade` to `false`. List what needs review, from the root of the checkout whose `homebrew.nix` you review:
 
 ```bash
-nix-ops homebrew-review --host m5-mbp --refresh
+scripts/nix-ops homebrew-review --host m5-mbp --refresh --nix-root "$PWD"
 ```
 
-`--refresh` runs `brew update` first. That updates Homebrew itself and its tap clones, and it migrates an installed package that Homebrew renamed. It upgrades no package. Report a migration that it prints. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
+The path runs that checkout's copy of the script. The `nix-ops` on the `PATH` is the live checkout's copy, which can be on another branch. `--nix-root "$PWD"` makes it evaluate that checkout's flake, in a clone as well. `--refresh` runs `brew update` first. That updates Homebrew itself and its tap clones, and it migrates an installed package that Homebrew renamed. It upgrades no package. Report a migration that it prints. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
 
 - **Declared but not installed:** report each one.
 - **Update available:** report each row as an upgrade candidate.
@@ -76,7 +76,7 @@ nix-ops homebrew-review --host m5-mbp --refresh
   git -C "$(brew --repo <tap>)" diff <range> -- <recipe file>
   ```
 
-- **Self-updating apps:** these casks are left out of the update list. An app can be newer than its Homebrew receipt, and an upgrade from older tap metadata can replace it. Compare the app, receipt, and available versions. Recommend an upgrade only when the available version is newer than the app, and follow the app's own procedure where it has one, such as the [CodexBar version checks](runbooks/codexbar.md#checking-versions-and-the-config). An app version of `unknown` means it couldn't be read, so report it.
+- **Self-updating apps:** these casks are left out of the update list. An app can be newer than its Homebrew receipt, and an upgrade from older tap metadata can replace it. Compare the app, receipt, and available versions. Recommend an upgrade only when the available version is newer than the app, and follow the app's own procedure where it has one, such as the [CodexBar version checks](runbooks/codexbar.md#checking-versions-and-the-config). An app version of `unknown` means the command couldn't read it. Read it from the app yourself, and report the app when you can't.
 
 Leave `repoprompt/repoprompt-ce/repoprompt-ce` out of the recommendations. The installed RepoPrompt CE is my own build, and the cask's version says nothing about it.
 
@@ -92,7 +92,7 @@ Compare each package in [`packages/`](../../packages) that sets a `version` and 
 
 ## Scheduled Update Report
 
-A scheduled T3 Code task runs these steps on `m5-mbp` and writes one report in its own thread. Its schedule is set in T3 Code. The run only reports. It doesn't run a switch or a dry-run, upgrade, install, or remove a package, or commit, push, or merge. Apart from the clone in step 2 and its build, the `brew update` in step 3 is the one change it makes, and that can migrate a renamed package.
+A scheduled T3 Code task runs these steps on `m5-mbp`, from the root of a checkout of `main`, and writes one report in its own thread. Its schedule is set in T3 Code. The run only reports. It doesn't run a switch or a dry-run, upgrade, install, or remove a package, or commit, push, or merge. Apart from the clone in step 2 and its build, the `brew update` in step 3 is the one change it makes, and that can migrate a renamed package.
 
 1. Find Renovate's open pull request and its head commit:
 
@@ -100,11 +100,20 @@ A scheduled T3 Code task runs these steps on `m5-mbp` and writes one report in i
    gh pr list --repo mplibunao/dotfiles --head renovate/lock-file-maintenance --state open --json number,url,headRefOid
    ```
 
-2. If there is one, clone the repository into a new temporary directory and check out that commit. Review the lock file as in [step 2 of the update workflow](#step-2-review-changes), then run [level 2](command-ladder.md#level-2-build) from inside the clone, so the build's `result` link stays in the clone. Delete the directory afterwards.
+2. If there is one, clone the repository into a new temporary directory and check out that commit. Review the lock file as in [step 2 of the update workflow](#step-2-review-changes), then run [level 2](command-ladder.md#level-2-build), the `darwin-rebuild build` and its comparison, from inside the clone, so the build's `result` link stays in the clone. Delete the directory afterwards, then `cd` back to the root of the checkout the run started in, because the Homebrew review runs from there.
 3. Do the [Homebrew review](#homebrew-review).
 4. Do the [pinned package review](#pinned-package-review).
 
-The report gives the pull request, the commit that was built, the lock file changes, the build result with the closure comparison, the Homebrew findings, and the newer pinned releases. A step that fails doesn't stop the others. Say which steps failed or didn't run, and don't report one of them as nothing to update.
+A step that fails doesn't stop the others.
+
+### Report Content
+
+I read the report to decide what to upgrade, so for each update it says what changes for me and what the update touches on this Mac, and not only the new version.
+
+- **Status:** open with each step and whether it ran, failed, or didn't run, and say why. No open Renovate pull request is a finding. A step that failed or didn't run isn't "nothing to update". When Renovate's pull request was built, give the pull request, the commit, the lock file changes, and the build result with the closure comparison.
+- **Depth:** read the release notes and this repository's configuration for an update that can change something I rely on, self-updating apps included. That means a major version or a long jump in minor versions, a tool this repository configures, or a third-party recipe whose diff changes more than its version and checksum. It also means a security fix, and an interaction that a doc here names, such as [OpenCode with RepoPrompt CE](#opencode-tag-updates). An update outside those cases gets one line.
+- **Effect and evidence:** run the read-only check that the release notes call for, and report its result. "This Mac has no Postgres.app data folder, so the release that drops PostgreSQL 13 doesn't affect it" is a result. "Check for a version 13 data folder" hands the check to me. For an update you call safe or without effect on this Mac, say what you checked. When you couldn't read the release notes or run the check, say that, and don't call the update safe.
+- **Order:** first what needs my decision, each with its effect on this Mac and the action you recommend. That is an update whose check found an effect, an update under Depth that you couldn't check, an app whose version you couldn't read, and each Homebrew finding that isn't an update, such as a package that is declared but not installed, or a migration. Then the updates that are ready to approve, in three groups: Homebrew packages, which a rollback doesn't restore, then self-updating apps, then pinned packages, which need a pull request. A Homebrew or pinned update that got one line goes in the group for its kind, without a claim that it's safe. Last, as one line with their count, the self-updating apps that are current, and those that are behind but outside Depth, because their own updater brings them up to date. Leave out a group that is empty.
 
 ---
 

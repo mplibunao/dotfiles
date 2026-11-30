@@ -75,6 +75,9 @@ jobs:
       - name: Test LaunchAgent reload on plist change
         run: bash tests/launch-agent-reload-test.sh
 
+      - name: Test which checkout nix-locate picks
+        run: bash tests/nix-locate-test.sh
+
       - name: Evaluate the Darwin system
         run: nix eval --no-write-lock-file --raw .#darwinConfigurations.m5-mbp.system.drvPath
 

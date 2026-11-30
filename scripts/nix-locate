@@ -8,9 +8,11 @@
 #   nix-locate [--nix-root|--dotfiles-root|--json]
 #
 # Precedence:
-#   1) $DOTFILES_DIR, when set (an error if it has no flake.nix)
-#   2) ~/Projects/personal/dotfiles (default location, if it holds flake.nix)
-#   3) Walk up from $PWD until a flake.nix is found (fallback)
+#   1) The configured checkout: $DOTFILES_DIR when set (an error if it has no
+#      flake.nix), else ~/Projects/personal/dotfiles when it holds flake.nix.
+#   2) The git worktree of that checkout's repository that contains $PWD,
+#      when there is one. It replaces 1).
+#   3) With no configured checkout, walk up from $PWD to a flake.nix.
 
 set -euo pipefail
 
@@ -67,17 +69,75 @@ find_by_walking_up() {
   return 1
 }
 
+# The git directory that a repository's worktrees share, as a physical path.
+common_git_dir() {
+  local common
+  common="$(git -C "$1" rev-parse --git-common-dir 2>/dev/null)" || return 1
+  [[ -n "$common" ]] || return 1
+  (cd "$1" && cd "$common" && pwd -P)
+}
+
+# The worktree of the configured checkout's repository that contains $PWD.
+# Two things must agree: that repository lists the folder as a worktree that
+# is still in place, and the folder's own git files point back to it. The list
+# alone can be stale, because a folder made later at a deleted worktree's path
+# is still listed. The git files alone can be forged by a folder from
+# elsewhere, and a command run there would build and format a flake that
+# nobody chose. A clone isn't in the list, so it doesn't count.
+find_enclosing_worktree() {
+  local configured="$1" here want line path candidate="" best=""
+  local candidates=()
+  here="$(pwd -P)"
+  want="$(common_git_dir "$configured")" || return 1
+  # Every field ends with NUL, so a path can't add a field of its own.
+  while IFS= read -r -d '' line; do
+    case "$line" in
+      "worktree "*) candidate="${line#worktree }" ;;
+      prunable*) candidate="" ;;
+      "")
+        if [[ -n "$candidate" ]]; then candidates+=("$candidate"); fi
+        candidate=""
+        ;;
+    esac
+  done < <(git -C "$configured" worktree list --porcelain -z 2>/dev/null)
+  if [[ -n "$candidate" ]]; then candidates+=("$candidate"); fi
+  ((${#candidates[@]})) || return 1
+  for candidate in "${candidates[@]}"; do
+    path="$(cd "$candidate" 2>/dev/null && pwd -P)" || continue
+    [[ "$here" == "$path" || "$here" == "$path"/* ]] || continue
+    [[ -f "$path/flake.nix" ]] || continue
+    # One worktree can sit inside another's folder, so the longest match wins.
+    if ((${#path} > ${#best})); then best="$path"; fi
+  done
+  [[ -n "$best" ]] || return 1
+  [[ "$(common_git_dir "$best")" == "$want" ]] || return 1
+  if [[ "$best" -ef "$configured" ]]; then best="$configured"; fi
+  echo "$best"
+}
+
 nix_root=""
 dotfiles_root=""
-
+configured=""
 if [[ -n "${DOTFILES_DIR:-}" ]]; then
   if [[ ! -f "$DOTFILES_DIR/flake.nix" ]]; then
     echo "Error: DOTFILES_DIR is $DOTFILES_DIR, which has no flake.nix." >&2
     exit 1
   fi
-  nix_root="$DOTFILES_DIR"
+  configured="$DOTFILES_DIR"
 elif [[ -f "$HOME/Projects/personal/dotfiles/flake.nix" ]]; then
-  nix_root="$HOME/Projects/personal/dotfiles"
+  configured="$HOME/Projects/personal/dotfiles"
+fi
+
+if [[ -n "$configured" ]]; then
+  # Home Manager sets DOTFILES_DIR to the live checkout in every shell.
+  if ! nix_root="$(find_enclosing_worktree "$configured")"; then
+    nix_root="$configured"
+    # A copy of this repository that wasn't picked gets a notice. The caller
+    # probably expects the command to act on the folder it runs in.
+    if near="$(find_by_walking_up)" && [[ -f "$near/scripts/nix-locate" && ! "$near" -ef "$configured" ]]; then
+      echo "nix-locate: using $configured, not $near. Pass --nix-root to choose a checkout." >&2
+    fi
+  fi
 elif ! nix_root="$(find_by_walking_up)"; then
   echo "Error: could not locate a Nix flake root." >&2
   echo "Tried ~/Projects/personal/dotfiles and walking up from \$PWD." >&2
