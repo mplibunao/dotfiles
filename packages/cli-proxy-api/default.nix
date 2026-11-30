@@ -4,7 +4,7 @@
 # The flake's nixpkgs pin (2026-07-11) does not contain this package. Current
 # nixpkgs-unstable does, at 8.0.48, but installing it would mean either moving
 # the whole pin or compiling on m5-mbp, where cctools ld crashes on local links
-# (hosts/m5-mbp/configuration.nix). v8.0.53 also wants Go 1.26. The official
+# (hosts/m5-mbp/configuration.nix). v8.1.8 also wants Go 1.26. The official
 # release tarball is the same approach as packages/executor and packages/gh:
 # pinned bytes, no local link.
 #
@@ -22,18 +22,18 @@ let
   sources = {
     aarch64-darwin = {
       suffix = "darwin_aarch64";
-      hash = "sha256-JKkRapvkWenR31qXkuyhfwTAu4UFWE1AxbJVVl0HGG8=";
+      hash = "sha256-zjReisqQ3HZiD+3v/U6xthFNbUB0dMUt9O/wOKucNKY=";
     };
     x86_64-linux = {
       suffix = "linux_amd64";
-      hash = "sha256-lr3B7Bla3CO6rm6wQTqdzi/czwPA0/0pDpGqiBLipw0=";
+      hash = "sha256-MEPaI4/obNM23I0w7tcnoM4+DTDH+e4BSlBXay8Rxsg=";
     };
   };
   source = sources.${targetSystem} or (throw "cli-proxy-api: no release archive for ${targetSystem}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "cli-proxy-api";
-  version = "8.0.53";
+  version = "8.1.8";
 
   src = fetchurl {
     url = "https://github.com/router-for-me/CLIProxyAPI/releases/download/v${finalAttrs.version}/CLIProxyAPI_${finalAttrs.version}_${source.suffix}.tar.gz";

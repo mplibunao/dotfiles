@@ -40,7 +40,7 @@ The management key and the client key are not in git and not in the Nix store. T
 ~/Projects/personal/dotfiles/scripts/cli-proxy-dashboard-setup init-client-key
 ```
 
-v8.0.53 accepts client keys only as `access.api-keys` (the old top-level `api-keys` list is that same field; `MANAGEMENT_PASSWORD` is only the management key), so the launch wrapper copies the store config to a mode-0600 runtime file and appends the client key there. The store symlink `~/.config/cli-proxy-api/config.yaml` stays free of keys. The runtime file is `~/.local/state/cli-proxy-api/runtime-config.yaml`, rebuilt on every start, so a management-API edit of it does not survive a restart. OAuth credentials live only under `~/.cli-proxy-api`.
+v8.1.8 accepts client keys only as `access.api-keys` (the old top-level `api-keys` list is that same field; `MANAGEMENT_PASSWORD` is only the management key), so the launch wrapper copies the store config to a mode-0600 runtime file and appends the client key there. The store symlink `~/.config/cli-proxy-api/config.yaml` stays free of keys. The runtime file is `~/.local/state/cli-proxy-api/runtime-config.yaml`, rebuilt on every start, so a management-API edit of it does not survive a restart. OAuth credentials live only under `~/.cli-proxy-api`.
 
 ### Dashboard checkout
 
@@ -273,13 +273,13 @@ routing:
   session-affinity-rebind-on: quota
 ```
 
-Follow-up requests in one Claude Code or Codex session stay on the OAuth account the session first used, so the upstream prompt cache is reused. Bindings are kept for 1 hour. With `rebind-on: quota`, a transient failure (408, 5xx, empty stream) fails over for that one request and keeps the session bound to its original account. Quota and auth errors (429, 401/402/403, 404, `invalid_grant`) still move the session to another account. These key names and values come from v8.0.53's `config.example.yaml` and `RoutingConfig` in `internal/config/config_types.go`.
+Follow-up requests in one Claude Code or Codex session stay on the OAuth account the session first used, so the upstream prompt cache is reused. Bindings are kept for 1 hour. With `rebind-on: quota`, a transient failure (408, 5xx, empty stream) fails over for that one request and keeps the session bound to its original account. Quota and auth errors (429, 401/402/403, 404, `invalid_grant`) still move the session to another account. These key names and values come from v8.1.8's `config.example.yaml` and `RoutingConfig` in `internal/config/config_types.go`.
 
 `routing.strategy` is not set, so unbound requests use the upstream default, `round-robin`. A config change alters `CLIPROXY_CONFIG_ID` in the plist, so the switch reloads the proxy job (see Switch).
 
 ## Claude Code fingerprint
 
-The generated config also sets the Claude Code fingerprint the proxy sends upstream, in `upstream.claude.header-defaults`: a user-agent with the Claude Code version, plus the package and runtime versions. Anthropic checks that version against each model's minimum. v8.0.53's built-in fingerprint is Claude Code 2.1.280, so without the override every proxied request reports 2.1.280, and a newer model fails with `API Error: 400 Claude Code 2.1.280 does not support this model`, even when the installed Claude Code is newer. The proxy passes a client's own fingerprint through only when all three values equal the configured ones, and sends the configured values for every other client.
+The generated config also sets the Claude Code fingerprint the proxy sends upstream, in `upstream.claude.header-defaults`: a user-agent with the Claude Code version, plus the package and runtime versions. Anthropic checks that version against each model's minimum. Without the override, every proxied request reports the proxy's built-in fingerprint, which changes only with a proxy release. A model that needs a newer Claude Code then fails with `API Error: 400 Claude Code <version> does not support this model`, even when the installed Claude Code is newer. v8.1.8's built-in fingerprint is Claude Code 2.1.321, the same version the configured values were measured from, so for now the override doesn't change anything. It stays so that a newer measurement takes effect without waiting for a proxy release. The proxy passes a client's own fingerprint through only when all three values equal the configured ones, and sends the configured values for every other client.
 
 When a model needs a newer Claude Code than the configured version, update Claude Code, measure what it sends, and copy the three values into `configText` in `modules/cli-proxy/api.nix`. To measure, run a local listener that prints the request headers, and point a direct Claude Code at it with a placeholder key:
 
@@ -303,4 +303,8 @@ The line that starts with `['claude-cli/` has the three values. `claude -p` send
 
 ## Upgrade CLIProxyAPI
 
-Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form. Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.
+Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form.
+
+Before the build, compare the release's built-in Claude Code version with the one in `upstream.claude.header-defaults` in [`api.nix`](../../../modules/cli-proxy/api.nix). The configured values replace the built-in ones, so a configured version older than the built-in one keeps every request at the older version. Read the built-in version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`, since the release notes don't always announce a change to it. If the built-in version is newer, measure and update all three configured values as [Claude Code fingerprint](#claude-code-fingerprint) describes. Either way, update the proxy and Claude Code versions that section and the comment above `configText` in `api.nix` name.
+
+Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.

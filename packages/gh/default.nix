@@ -12,11 +12,11 @@
 # to obtain the newer Go toolchain required by its source build.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "gh";
-  version = "2.102.0";
+  version = "2.106.0";
 
   src = fetchurl {
     url = "https://github.com/cli/cli/releases/download/v${finalAttrs.version}/gh_${finalAttrs.version}_macOS_arm64.zip";
-    hash = "sha256-2pIsINF5LlssvzdVk9emWKzwNMEshOAH5xx275WcM34=";
+    hash = "sha256-IrK3I9+8abYCKxsIYE/1HA21qotndLTO0aR7hBOpldY=";
   };
 
   nativeBuildInputs = [
