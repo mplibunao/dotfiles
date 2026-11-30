@@ -18,8 +18,8 @@ Remove Raycast from macOS login items and quit it. The launcher shortcut is
 ## Extensions and settings
 
 TinyCast owns its preferences and extension state under
-`~/Library/Application Support/com.tinycast.app/` and
-`~/Library/Preferences/com.tinycast.app.plist`. Nix manages the app package.
+`~/Library/Application Support/com.abueammar.tinycast/` and
+`~/Library/Preferences/com.abueammar.tinycast.plist`. Nix manages the app package.
 Rebuilding the package preserves these settings.
 
 ### Version-controlled preferences

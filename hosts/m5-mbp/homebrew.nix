@@ -46,12 +46,12 @@ in
       "android-studio" # Android IDE (JetBrains-based)
       "antigravity-cli" # Antigravity CLI (agy); T3 Code's Antigravity provider runs it for Gemini
       "cursor" # AI code editor
-      "docker" # Container runtime
+      "docker-desktop" # Container runtime
       "temurin@11" # JDK 11 for WizyEMM backend (Kotlin 1.4.20)
       "intellij-idea" # Kotlin IDE (debugging, refactoring) — CE discontinued Dec 2026
       "karabiner-elements" # Keyboard customization (caps → hyper)
       "kitty" # Terminal
-      "postgres-unofficial" # Local PostgreSQL (Postgres.app)
+      "postgres-app" # Local PostgreSQL (Postgres.app)
       "t3-code" # T3 Code desktop
       "visual-studio-code" # Editor (backup)
 
