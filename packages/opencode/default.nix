@@ -13,7 +13,7 @@ let
   # in flake.nix (ADR-025), so it must be replaced or removed whenever that tag
   # changes.
   nodeModulesHashes = {
-    aarch64-darwin = "sha256-bp2jsa4iX5jX4O3vWQC9TRSwsAtnkzXX86O90NaJdq8=";
+    aarch64-darwin = "sha256-a+wFH4GWGfZ5Cf41dgDfXUevze4j5KrLWBWDBWdPkpU=";
   };
 in
 if nodeModulesHashes ? ${system} then

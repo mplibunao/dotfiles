@@ -141,7 +141,7 @@ Some files should remain manual:
 | `~/.config/gh/hosts.yml` | Auth tokens, per-machine |
 | `~/.config/gcloud/...` | Auth, per-machine |
 | `.env` files | Secrets |
-| `${XDG_DATA_HOME:-$HOME/.local/share}/opencode/auth.json` | OpenCode-owned credentials; must not enter Git or the Nix store |
+| `${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db` | OpenCode-owned credentials (`credential` table) and session data; must not enter Git or the Nix store |
 | `~/.config/opencode` directory and project `opencode.json`/`.jsonc`/`.opencode` | App-owned and project configuration; only the global `opencode.jsonc` file has exact-file Home Manager ownership under ADR-023 |
 | `~/.executor` | Executor-owned database and service access key; created by the service |
 | `~/.local/share/executor` | Executor-owned upstream OAuth token store; back up and restore together with `~/.executor` |
