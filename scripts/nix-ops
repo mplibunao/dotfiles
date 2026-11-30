@@ -88,21 +88,27 @@ homebrew_review() {
   # would then be newer than the versions already printed.
   export HOMEBREW_NO_AUTO_UPDATE=1
 
-  local declared name
+  # Every lookup below is its own assignment. Bash doesn't apply `set -e`
+  # inside a command substitution or to a process substitution, so a lookup
+  # that failed there would leave its packages out of every list without an
+  # error.
+  local declared brew_names cask_names name
   local brews=() casks=()
   declared="$(nix eval --json --no-write-lock-file \
     "$flake_root#darwinConfigurations.$flake_host.config.homebrew" \
     --apply 'h: { brews = map (b: b.name) h.brews; casks = map (c: c.name) h.casks; }')"
-  while IFS= read -r name; do brews+=("$name"); done < <(jq -r '.brews[]' <<<"$declared")
-  while IFS= read -r name; do casks+=("$name"); done < <(jq -r '.casks[]' <<<"$declared")
+  brew_names="$(jq -r '.brews[]' <<<"$declared")"
+  cask_names="$(jq -r '.casks[]' <<<"$declared")"
+  while IFS= read -r name; do
+    if [[ -n "$name" ]]; then brews+=("$name"); fi
+  done <<<"$brew_names"
+  while IFS= read -r name; do
+    if [[ -n "$name" ]]; then casks+=("$name"); fi
+  done <<<"$cask_names"
 
   # `brew outdated` names a tap cask by its short token and a renamed cask by
   # its new token. Matching declared names against it directly would miss
   # both, so every declared name is resolved through `brew info` first.
-  #
-  # Each lookup is its own assignment. Bash turns `set -e` off inside a
-  # command substitution, so two lookups in one substitution would hide a
-  # failure of the first, and its packages would be missing from every list.
   local formulae_info='{"formulae":[],"casks":[]}'
   local casks_info='{"formulae":[],"casks":[]}'
   local info
@@ -115,17 +121,28 @@ homebrew_review() {
   jq -r '(.formulae[] | select(.installed == []) | .full_name),
     (.casks[] | select(.installed == null) | .full_token)' <<<"$info"
 
+  # Formulae and casks are matched separately, because an undeclared formula
+  # can share its name with a declared cask.
   echo "== Update available: name, installed, available"
-  brew outdated --json=v2 | jq -r \
-    --argjson declared "$(jq -c '[.formulae[].full_name, .casks[].token]' <<<"$info")" '
-    (.formulae[], .casks[]) | select(.name | IN($declared[]))
-    | [.name, (.installed_versions | join(",")), .current_version] | @tsv'
+  local outdated
+  outdated="$(brew outdated --json=v2)"
+  printf '%s\n%s\n' "$info" "$outdated" | jq -r -s '
+    .[0] as $info | .[1] as $outdated
+    | ($info.formulae | map({(.full_name): .full_name, (.name): .full_name}) | add // {}) as $formulae
+    | ($info.casks | map({(.token): .full_token, (.full_token): .full_token}) | add // {}) as $casks
+    | ($outdated.formulae[] | select($formulae[.name])
+        | [$formulae[.name], (.installed_versions | join(",")), .current_version]),
+      ($outdated.casks[] | select($casks[.name])
+        | [$casks[.name], (.installed_versions | join(",")), .current_version])
+    | @tsv'
 
   # The range starts at the tap commit in the install receipt, so it also
   # covers a recipe that changed without a version bump.
   echo "== Third-party packages: name, tap, recipe file, tap commits (installed..current), result, homepage"
-  local tap recipe receipt homepage repo from to range result
-  jq -r --arg cellar "$(brew --cellar)" --arg caskroom "$(brew --caskroom)" '
+  local tap recipe receipt homepage repo from to range result diff_status cellar caskroom
+  cellar="$(brew --cellar)"
+  caskroom="$(brew --caskroom)"
+  jq -r --arg cellar "$cellar" --arg caskroom "$caskroom" '
     (.formulae[] | select(.installed != [])
        | [.full_name, .tap, .ruby_source_path,
           "\($cellar)/\(.name)/\(.linked_keg // .installed[-1].version)/INSTALL_RECEIPT.json", .homepage]),
@@ -143,12 +160,17 @@ homebrew_review() {
       elif ! git -C "$repo" cat-file -e "${from}^{commit}" 2>/dev/null; then
         range="-"
         result="recorded commit not in the tap clone, review manually"
-      elif git -C "$repo" diff --quiet "$from" "$to" -- "$recipe"; then
-        range="${from:0:7}..${to:0:7}"
-        result="recipe unchanged"
       else
         range="${from:0:7}..${to:0:7}"
-        result="recipe changed"
+        # `git diff --quiet` exits with 1 for a difference and with another
+        # status for an error, which must not read as a changed recipe.
+        diff_status=0
+        git -C "$repo" diff --quiet "$from" "$to" -- "$recipe" || diff_status=$?
+        case "$diff_status" in
+          0) result="recipe unchanged" ;;
+          1) result="recipe changed" ;;
+          *) result="git diff failed, review manually" ;;
+        esac
       fi
       printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$tap" "$recipe" "$range" "$result" "$homepage"
     done
