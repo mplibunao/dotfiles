@@ -31,14 +31,16 @@ surf install --browser chrome
 
 The bundled installer writes Chrome's registration and a launcher with the Node executable path. Since 2.26.0 every Surf build has the extension ID `oaclimdkkglbnpekeignmjenkodkaaka`, and the installer registers that ID by default.
 
-In Chrome, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extension folder in the table. Then run the verification steps below. If the Node executable or package location changes later, repeat registration and reload the extension.
+In Chrome, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extension folder in the table. Then run the verification steps below and create the skill links as [Agent skill and separate services](#agent-skill-and-separate-services) describes. If the Node executable or package location changes later, repeat registration and reload the extension.
 
 ## Upgrade or restore an earlier release
 
 1. Record `surf --version` and read the target release's [release notes](https://github.com/nicobailon/surf-cli/releases) and installation instructions. Inspect source when a packaging change or failure needs explanation.
 2. Confirm the executable with `command -v surf` and the global directory with `npm prefix -g`. The package directory should contain the official package rather than a link to a development checkout.
 3. Run `npm install -g surf-cli@VERSION`, replacing `VERSION` with the chosen release. Use the same command with the previously recorded version to restore it.
-4. Repeat native host registration with `surf install --browser chrome` if the release notes ask for it, the Node or package path changed, or the upgrade starts from a release before 2.26.0, which had a different extension ID. Then reload Surf at `chrome://extensions` so Chrome loads the updated files.
+4. Reload Surf at `chrome://extensions` so Chrome loads the updated files. Register the native host again as well when the release notes ask for it, when the Node or package path changed, or when the change crosses 2.26.0 in either direction, because releases before 2.26.0 have a different extension ID.
+   - To 2.26.0 or later: run `surf install --browser chrome` before the reload.
+   - To a release before 2.26.0: follow that release's installation instructions. The procedure recorded for 2.22.0 is to reload, check that the enabled Surf entry is the one loaded from the extension folder in the table, copy its extension ID, run `surf install EXTENSION_ID --browser chrome`, and reload again. If no enabled entry comes from that folder, load it with **Load unpacked** first. I haven't run this since the upgrade to 2.26.0.
 5. Run the verification below. Update the verified version record after a successful upgrade.
 
 The package stays at the same npm location across upgrades. Chrome's displayed extension version comes from `dist/manifest.json`. Since 2.24.0 it matches `surf --version`, and `surf doctor` prints the CLI, native host, and extension versions on one line. After an upgrade from a release before 2.26.0, Chrome lists the copy under the old extension ID as off until the browser restarts.
@@ -58,15 +60,16 @@ surf --version
 surf doctor
 surf session.ensure surf-install-check https://example.com
 surf --session surf-install-check page.text
-surf session.close surf-install-check
 ```
 
-Expect the selected CLI version, a passing doctor report, and the Example Domain page text. `session.ensure` opens the page in a Chrome window of its own, and `session.close` closes that window. A `page.text` that runs before the page has loaded fails with "Content script not loaded". Run it again. A passing doctor report checks the connection and registration; the page read checks an actual browser operation.
+Expect the selected CLI version, a passing doctor report, and the Example Domain page text. `session.ensure` opens the page in a Chrome window of its own. A `page.text` that runs before the page has loaded fails with "Content script not loaded". Run it again. After the read succeeds, or when you abandon the check, close the session and its window with `surf session.close surf-install-check`. A passing doctor report checks the connection and registration; the page read checks an actual browser operation.
+
+Release 2.22.0 takes the third command as `surf --session surf-install-check session.ensure surf-install-check https://example.com --tab`. It opens a tab instead of a window. Close that tab with `surf tab.close TAB_ID`, using the tab ID that `session.ensure` returned.
 
 For a registration failure, compare Chrome's extension ID with the manifest's allowed origins and check that the launcher's Node and host paths exist. For unexpected command behavior, confirm that `surf` resolves to the official global package before investigating upstream changes.
 
 ## Agent skill and separate services
 
-The installed package supplies the agent skill in `skills/surf/`. Claude Toolkit's `codex-sync-skills` has that folder as a source and links it into each harness's skills folder, so the skill changes with the package. `surf install` makes the same link at `~/.claude/skills/surf`. After an upgrade, run `pnpm sync:skills -- --check` in Claude Toolkit to confirm the links. The skill isn't edited on this machine.
+The installed package supplies the agent skill in `skills/surf/`. Claude Toolkit's `codex-sync-skills` has that folder as a source and links it into each harness's skills folder, so the skill changes with the package. `surf install` makes the same link at `~/.claude/skills/surf`. The links keep working across upgrades, because the package stays at the same path. `~/.claude/skills/surf`, `~/.codex/skills/surf`, and `~/.agents/skills/surf` should each be a link to the package's folder. Where one isn't, as on a fresh machine, run `pnpm sync:skills -- --apply --skills-only` in Claude Toolkit after installing Surf. Toolkit's `docs/workflows/codex-skill-sync.md` describes the tool. The skill isn't edited on this machine.
 
 The fork repository, its OpenAI gateway, the global CloakBrowser package, and `~/.surf` browser data have separate ownership. Surf package upgrades preserve them. TD-041 in `~/references/ai/surf-cli/docs/tech-debt-tracker.md` tracks the gateway's future retirement.
