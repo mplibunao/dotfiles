@@ -7,11 +7,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tinycast";
-  version = "0.12.8";
+  version = "0.12.15";
 
   src = fetchurl {
     url = "https://github.com/abue-ammar/tinycast/releases/download/v${finalAttrs.version}/Tinycast-${finalAttrs.version}.zip";
-    hash = "sha256-1SV0lcAX23p8V3rIG5e7uxxr+ThFLUkPFFUZmEjbP1c=";
+    hash = "sha256-RY6ny65NTSAMcRySx5i8sfA6uzPydmudMv75gPi7ByE=";
   };
 
   nativeBuildInputs = [ unzip ];
