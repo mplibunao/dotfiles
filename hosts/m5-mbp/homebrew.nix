@@ -40,10 +40,11 @@ in
       "swiftlint" # Swift linter for RepoPrompt CE; its format tooling installs it through Homebrew
     ];
 
-    # GUI applications
+    # GUI applications, plus CLI tools that Homebrew offers only as casks
     casks = [
       # Tier 1: Development
       "android-studio" # Android IDE (JetBrains-based)
+      "antigravity-cli" # Antigravity CLI (agy); T3 Code's Antigravity provider runs it for Gemini
       "cursor" # AI code editor
       "docker" # Container runtime
       "temurin@11" # JDK 11 for WizyEMM backend (Kotlin 1.4.20)

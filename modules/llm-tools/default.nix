@@ -45,6 +45,11 @@ in
   #       ~/Projects/personal/ai/claude-toolkit/, and prints the toolkit diff
   #       to commit. rtk writes through those links on later runs.
   #       Telemetry hard-disabled via RTK_TELEMETRY_DISABLED=1 (common.nix).
+  #   - antigravity-cli: Homebrew cask (homebrew.nix) → /opt/homebrew/bin/agy
+  #       T3 Code's Antigravity provider runs it through its Binary path
+  #       setting, and each T3 instance keeps its own Google sign-in. The
+  #       cask's wrapper turns off agy's self-update, so it updates only
+  #       through the Homebrew review in docs/architecture/operations.md.
   #
   # Why this split:
   #   - opencode: pinned upstream release keeps the RepoPrompt ACP CLI reproducible
@@ -52,6 +57,8 @@ in
   #   - codex: npm-only distribution
   #   - gno: npm package installed via Bun; repo-local indexes/models stay outside Nix
   #   - rtk: not in nixpkgs; Homebrew formula maintained upstream
+  #   - antigravity-cli: the cask tracks Google's releases within days, while
+  #     nixpkgs lags, and T3 Code rejects agy releases older than 1.5.1
   #
   # Cross-shell support:
   #   - Fish: fully supported (`mise activate fish` in modules/fish).
