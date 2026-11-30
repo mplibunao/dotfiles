@@ -71,4 +71,4 @@ For a registration failure, compare Chrome's extension ID with the manifest's al
 
 The installed package supplies `skills/surf/SKILL.md`. Review that file during upgrades and update the canonical shared skill in Claude Toolkit. Use the existing `codex-sync-skills` skill for managed copies and links; edit the canonical file rather than a generated copy.
 
-The fork repository, its OpenAI gateway, the global CloakBrowser package, and `~/.surf` browser data have separate ownership. Surf package upgrades preserve them. TD-041 in `~/references/ai/surf-cli/docs/tech-debt-tracker.md` tracks the gateway's future retirement.
+The fork repository in `~/references/ai/surf-cli`, the global CloakBrowser package, and `~/.surf` browser data have separate ownership. Surf package upgrades preserve them.
