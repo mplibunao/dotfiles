@@ -69,30 +69,26 @@ find_by_walking_up() {
   return 1
 }
 
-# The git directory that a repository's worktrees share, as a physical path.
-common_git_dir() {
-  local common
-  common="$(git -C "$1" rev-parse --git-common-dir 2>/dev/null)" || return 1
-  [[ -n "$common" ]] || return 1
-  (cd "$1" && cd "$common" && pwd -P)
-}
-
-# The worktree of the configured checkout's repository that contains $PWD. A
-# clone from elsewhere doesn't count: a command run there would build and
-# format a flake that nobody chose. A repository nested inside the worktree is
-# skipped, and the search goes on above it.
+# The worktree of the configured checkout's repository that contains $PWD.
+# The list comes from that repository's own record of its worktrees. Nothing is
+# read from the git files around $PWD, because a folder from elsewhere can
+# forge them, and a command run there would build and format a flake that
+# nobody chose. A clone isn't in the list, so it doesn't count either.
 find_enclosing_worktree() {
-  local configured="$1" from="$PWD" want top got
-  want="$(common_git_dir "$configured")" || return 1
-  while top="$(git -C "$from" rev-parse --show-toplevel 2>/dev/null)"; do
-    if [[ -f "$top/flake.nix" ]] && got="$(common_git_dir "$top")" && [[ "$got" == "$want" ]]; then
-      echo "$top"
-      return 0
-    fi
-    [[ "$top" != "/" ]] || break
-    from="$(dirname "$top")"
-  done
-  return 1
+  local configured="$1" here list line path best=""
+  here="$(pwd -P)"
+  list="$(git -C "$configured" worktree list --porcelain 2>/dev/null)" || return 1
+  while IFS= read -r line; do
+    [[ "$line" == "worktree "* ]] || continue
+    path="$(cd "${line#worktree }" 2>/dev/null && pwd -P)" || continue
+    [[ "$here" == "$path" || "$here" == "$path"/* ]] || continue
+    [[ -f "$path/flake.nix" ]] || continue
+    # One worktree can sit inside another's folder, so the longest match wins.
+    if ((${#path} > ${#best})); then best="$path"; fi
+  done <<<"$list"
+  [[ -n "$best" ]] || return 1
+  if [[ "$best" -ef "$configured" ]]; then best="$configured"; fi
+  echo "$best"
 }
 
 nix_root=""
