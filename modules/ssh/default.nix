@@ -7,29 +7,26 @@ _:
     # Opt out of deprecated default values
     enableDefaultConfig = false;
 
-    matchBlocks = {
-      # Default/fallback for any host
+    # Home Manager writes the "*" block last, after the specific hosts.
+    settings = {
       "*" = {
-        identityFile = "~/.ssh/id_ed25519";
-        extraOptions = {
-          AddKeysToAgent = "yes";
-          UseKeychain = "yes";
-        };
+        IdentityFile = "~/.ssh/id_ed25519";
+        AddKeysToAgent = "yes";
+        UseKeychain = "yes";
       };
 
-      # GitHub
       "github.com" = {
-        hostname = "github.com";
-        user = "git";
-        identityFile = "~/.ssh/id_ed25519";
+        HostName = "github.com";
+        User = "git";
+        IdentityFile = "~/.ssh/id_ed25519";
       };
 
       # Bitbucket (work). Bitbucket Cloud serves SSH on ssh.bitbucket.org; this
       # alias sends existing git@bitbucket.org: remotes there unchanged.
       "bitbucket.org" = {
-        hostname = "ssh.bitbucket.org";
-        user = "git";
-        identityFile = "~/.ssh/bitbucket_wizy";
+        HostName = "ssh.bitbucket.org";
+        User = "git";
+        IdentityFile = "~/.ssh/bitbucket_wizy";
       };
     };
   };
