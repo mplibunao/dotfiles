@@ -15,7 +15,7 @@
 # MANAGEMENT_PASSWORD. allow-remote stays false, and the listener is loopback,
 # so that variable does not open the management API off-machine.
 #
-# Client keys are access.api-keys in v8.1.8. There is no environment
+# Client keys are access.api-keys in v8.1.15. There is no environment
 # variable for them. The store config stays free of keys. The launch wrapper
 # copies it to a mode-0600 runtime file and appends the client key from
 # CLIPROXY_CLIENT_KEY.
@@ -69,7 +69,7 @@ let
   # clients older than their minimum version. The proxy passes a client's own
   # fingerprint through only when its version, package version and runtime
   # version all equal these values, and sends these values for every other
-  # client. They were measured from Claude Code 2.1.321, which is also v8.1.8's
+  # client. They were measured from Claude Code 2.1.321, which is also v8.1.15's
   # built-in default. The built-in default changes only with a proxy release,
   # so editing these values lets a newer Claude Code's fingerprint take effect
   # without waiting for one; the runbook says how to measure it.
