@@ -7,8 +7,11 @@
     viAlias = true;
     vimAlias = true;
 
-    # LazyVim config is managed separately in ~/.config/nvim
-    # This just ensures neovim and dependencies are installed
+    # The LazyVim config lives in its own repository at ~/.config/nvim-lazy and
+    # is selected with NVIM_APPNAME=nvim-lazy, so the init.lua this module writes
+    # to ~/.config/nvim never loads. That config uses no Python or Ruby plugins.
+    withPython3 = false;
+    withRuby = false;
   };
 
   home.packages = with pkgs; [

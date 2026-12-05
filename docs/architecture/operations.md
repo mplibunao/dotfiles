@@ -68,7 +68,7 @@ scripts/nix-ops homebrew-review --host m5-mbp --refresh --nix-root "$PWD"
 The path runs that checkout's copy of the script. The `nix-ops` on the `PATH` is the live checkout's copy, which can be on another branch. `--nix-root "$PWD"` makes it evaluate that checkout's flake, in a clone as well. `--refresh` runs `brew update` first. That updates Homebrew itself and its tap clones, and it migrates an installed package that Homebrew renamed. It upgrades no package. Report a migration that it prints. If the command exits with an error, treat its lists as incomplete, because the output stops at the failure.
 
 - **Declared but not installed:** report each one.
-- **Update available:** report each row as an upgrade candidate.
+- **Update available:** report each row as an upgrade candidate. For CodexBar, run its [version checks](runbooks/codexbar.md#checking-versions-and-the-config) first.
 - **Third-party packages:** for a row marked `recipe changed`, read the log and the diff of its range, which [ADR-016](../decisions/016-homebrew-formulae-for-third-party-tap-tools.md) requires after a tap update. Check the source URL, the checksum, the dependencies, and the install hooks, and link the release notes. A row whose result ends in `review manually` couldn't be compared, so read its recipe by hand.
 
   ```bash
@@ -76,7 +76,7 @@ The path runs that checkout's copy of the script. The `nix-ops` on the `PATH` is
   git -C "$(brew --repo <tap>)" diff <range> -- <recipe file>
   ```
 
-- **Self-updating apps:** these casks are left out of the update list. An app can be newer than its Homebrew receipt, and an upgrade from older tap metadata can replace it. Compare the app, receipt, and available versions. Recommend an upgrade only when the available version is newer than the app, and follow the app's own procedure where it has one, such as the [CodexBar version checks](runbooks/codexbar.md#checking-versions-and-the-config). An app version of `unknown` means the command couldn't read it. Read it from the app yourself, and report the app when you can't.
+- **Self-updating apps:** these casks are left out of the update list. An app can be newer than its Homebrew receipt, and an upgrade from older tap metadata can replace it. Compare the app, receipt, and available versions. Recommend an upgrade only when the available version is newer than the app, and follow the app's own procedure where it has one. An app version of `unknown` means the command couldn't read it. Read it from the app yourself, and report the app when you can't.
 
 Leave `repoprompt/repoprompt-ce/repoprompt-ce` out of the recommendations. The installed RepoPrompt CE is my own build, and the cask's version says nothing about it.
 
