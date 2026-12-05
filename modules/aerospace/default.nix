@@ -230,6 +230,30 @@ in
     };
   };
 
+  # The LaunchAgent opens AeroSpace through Launch Services instead of running
+  # its executable. macOS checks Accessibility against the process that
+  # launchd started, so an AeroSpace that the agent's shell runs directly asks
+  # for the shell's permission and never gets AeroSpace's own. `open -W` makes
+  # AeroSpace its own responsible process and keeps the agent running until
+  # AeroSpace quits, which leaves ADR-017's quit-for-gaming behavior intact.
+  #
+  # The script first stops any AeroSpace already running, so a switch or a
+  # kickstart leaves one copy even when the previous one wasn't started by
+  # this agent.
+  launchd.agents.aerospace.config.Program = lib.mkForce (
+    toString (
+      pkgs.writeShellScript "aerospace-start" ''
+        /usr/bin/pkill -x AeroSpace
+        for _ in {1..50}; do
+          /usr/bin/pgrep -x AeroSpace >/dev/null || break
+          /bin/sleep 0.1
+        done
+        /usr/bin/pkill -KILL -x AeroSpace
+        exec /usr/bin/open -W ${config.programs.aerospace.package}/Applications/AeroSpace.app
+      ''
+    )
+  );
+
   # Override HM's default onChange hook which fails if AeroSpace isn't running
   # The path uses leading slash due to how HM resolves xdg paths internally
   # Timeout prevents wedged IPC from blocking activation indefinitely
