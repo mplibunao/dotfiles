@@ -4,7 +4,7 @@
 # ========================
 # Write the CLIProxyAPI config the LaunchAgent actually starts with.
 #
-# v8.1.8 reads client keys from access.api-keys. The legacy top-level
+# v8.1.15 reads client keys from access.api-keys. The legacy top-level
 # api-keys list is the same field. Nothing in the process environment
 # supplies a client key (MANAGEMENT_PASSWORD is only the management key).
 # The Home Manager config.yaml is a world-readable store symlink, so this
