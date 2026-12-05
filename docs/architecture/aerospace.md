@@ -55,6 +55,8 @@ launchctl print gui/$(id -u)/org.nix-community.home.aerospace
 
 Quitting from the menu with Cmd+Q leaves the JankyBorders process running, so run `pkill -x borders` afterwards.
 
+The LaunchAgent starts AeroSpace through a script in [`default.nix`](../../modules/aerospace/default.nix). The script stops any AeroSpace already running, so a switch or a `kickstart` leaves one copy. It then opens the app with `open -W`, so macOS asks for Accessibility for AeroSpace itself. Started directly by the agent's shell, AeroSpace would ask for the shell's permission instead, and System Settings would list `sh` or `bash` under Accessibility. Leave that entry off. `launchctl print` shows the agent running for as long as AeroSpace runs.
+
 If `kickstart` fails, check these in order:
 
 1. System Settings → General → Login Items → Allow in the Background: AeroSpace and Home Manager are enabled.
@@ -75,8 +77,9 @@ ls ~/Library/LaunchAgents | grep -i aerospace
 
 ## If AeroSpace breaks after a switch
 
-1. Reload the configuration with `aerospace reload-config`.
-2. If that doesn't fix it, roll back the generation: `sudo darwin-rebuild switch --rollback`. A rollback is a switch, so it needs my approval. [Operations](operations.md#rollback-workflow) lists the generations to choose from.
+1. If windows stop tiling, check System Settings → Privacy & Security → Accessibility. When a rebuild changes AeroSpace's code signature, macOS no longer treats the new copy as granted, AeroSpace clears the old entry, and macOS asks again. Until you grant it, AeroSpace can't move windows, so windows on other workspaces stay where it hid them, off screen.
+2. Reload the configuration with `aerospace reload-config`.
+3. If that doesn't fix it, roll back the generation: `sudo darwin-rebuild switch --rollback`. A rollback is a switch, so it needs my approval. [Operations](operations.md#rollback-workflow) lists the generations to choose from.
 
 ## Layout manager
 
