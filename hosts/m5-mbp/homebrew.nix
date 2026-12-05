@@ -45,7 +45,7 @@ in
       # Tier 1: Development
       "android-studio" # Android IDE (JetBrains-based)
       "antigravity-cli" # Antigravity CLI (agy); T3 Code's Antigravity provider runs it for Gemini
-      "cursor" # AI code editor
+      "grok-build-app" # AI code editor (Cursor, renamed Grok Build)
       "docker-desktop" # Container runtime
       "temurin@11" # JDK 11 for WizyEMM backend (Kotlin 1.4.20)
       "intellij-idea" # Kotlin IDE (debugging, refactoring) — CE discontinued Dec 2026

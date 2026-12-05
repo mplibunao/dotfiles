@@ -26,7 +26,7 @@ Supervise the first reconciliation:
 
 ## Checking versions and the config
 
-CodexBar updates itself through the Sparkle updater, so the installed bundle can be newer than the Homebrew receipt. Compare all four versions before any Homebrew operation on this cask, because a `brew upgrade --cask` driven by stale tap metadata can replace a newer bundle:
+A Homebrew install of CodexBar turns off the app's Sparkle updater, so Homebrew installs its updates, and the [Homebrew review](../operations.md#homebrew-review) lists a new release under updates available. The bundle, CLI, receipt, and tap versions can still differ after an update that Sparkle installed. A `brew upgrade --cask` driven by stale tap metadata would then replace a newer bundle with an older one. Compare them before any Homebrew operation on this cask:
 
 ```bash
 defaults read /Applications/CodexBar.app/Contents/Info CFBundleShortVersionString
