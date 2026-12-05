@@ -230,11 +230,16 @@ in
     };
   };
 
-  # The LaunchAgent stops any AeroSpace that is already running before it
-  # starts its own. macOS can reopen AeroSpace outside launchd, for example
-  # with Quit & Reopen after an Accessibility grant. Reloading the agent during
-  # a switch can't stop that copy, so without this a switch that rebuilds
-  # AeroSpace leaves two window managers moving the same windows.
+  # The LaunchAgent opens AeroSpace through Launch Services instead of running
+  # its executable. macOS checks Accessibility against the process that
+  # launchd started, so an AeroSpace that the agent's shell runs directly asks
+  # for the shell's permission and never gets AeroSpace's own. `open -W` makes
+  # AeroSpace its own responsible process and keeps the agent running until
+  # AeroSpace quits, which leaves ADR-017's quit-for-gaming behavior intact.
+  #
+  # The script first stops any AeroSpace already running, so a switch or a
+  # kickstart leaves one copy even when the previous one wasn't started by
+  # this agent.
   launchd.agents.aerospace.config.Program = lib.mkForce (
     toString (
       pkgs.writeShellScript "aerospace-start" ''
@@ -244,7 +249,7 @@ in
           /bin/sleep 0.1
         done
         /usr/bin/pkill -KILL -x AeroSpace
-        exec ${config.programs.aerospace.package}/Applications/AeroSpace.app/Contents/MacOS/AeroSpace
+        exec /usr/bin/open -W ${config.programs.aerospace.package}/Applications/AeroSpace.app
       ''
     )
   );

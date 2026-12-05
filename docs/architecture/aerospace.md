@@ -55,7 +55,7 @@ launchctl print gui/$(id -u)/org.nix-community.home.aerospace
 
 Quitting from the menu with Cmd+Q leaves the JankyBorders process running, so run `pkill -x borders` afterwards.
 
-The LaunchAgent starts AeroSpace through a script in [`default.nix`](../../modules/aerospace/default.nix) that first stops any AeroSpace already running, so a switch or a `kickstart` leaves one copy. An AeroSpace that macOS reopened, such as after an Accessibility grant, runs outside launchd, and `launchctl print` then reports the agent as not running while AeroSpace runs. The start-again command above brings it back under launchd.
+The LaunchAgent starts AeroSpace through a script in [`default.nix`](../../modules/aerospace/default.nix). The script stops any AeroSpace already running, so a switch or a `kickstart` leaves one copy. It then opens the app with `open -W`, so macOS asks for Accessibility for AeroSpace itself. Started directly by the agent's shell, AeroSpace would ask for the shell's permission instead, and System Settings would list `sh` or `bash` under Accessibility. Leave that entry off. `launchctl print` shows the agent running for as long as AeroSpace runs.
 
 If `kickstart` fails, check these in order:
 
