@@ -230,6 +230,25 @@ in
     };
   };
 
+  # The LaunchAgent stops any AeroSpace that is already running before it
+  # starts its own. macOS can reopen AeroSpace outside launchd, for example
+  # with Quit & Reopen after an Accessibility grant. Reloading the agent during
+  # a switch can't stop that copy, so without this a switch that rebuilds
+  # AeroSpace leaves two window managers moving the same windows.
+  launchd.agents.aerospace.config.Program = lib.mkForce (
+    toString (
+      pkgs.writeShellScript "aerospace-start" ''
+        /usr/bin/pkill -x AeroSpace
+        for _ in {1..50}; do
+          /usr/bin/pgrep -x AeroSpace >/dev/null || break
+          /bin/sleep 0.1
+        done
+        /usr/bin/pkill -KILL -x AeroSpace
+        exec ${config.programs.aerospace.package}/Applications/AeroSpace.app/Contents/MacOS/AeroSpace
+      ''
+    )
+  );
+
   # Override HM's default onChange hook which fails if AeroSpace isn't running
   # The path uses leading slash due to how HM resolves xdg paths internally
   # Timeout prevents wedged IPC from blocking activation indefinitely
