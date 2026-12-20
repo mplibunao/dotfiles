@@ -32,7 +32,7 @@ After the upgrade to macOS 27.3 (build 26C62) and a reboot on 2026-12-20, `com.m
 
 ## 2. Update the docs that describe the mechanism
 
-- Decision: `docs/architecture/dotfiles-mapping.md` owns the description of how the plists are installed. The CLIProxyAPI runbook and the troubleshooting doc link to it. Source: orchestrator judgment.
+- Decision: `docs/architecture/dotfiles-mapping.md` describes how the plists are installed. The CLIProxyAPI runbook and the troubleshooting doc link to it. Source: orchestrator judgment.
 - Decision: no ADR. The change is reversible and keeps the decisions in ADR-019 and ADR-026. Source: approved plan, checked against the rule in `docs/architecture/docs-and-records.md`.
 - Evidence: a review checked each statement against the modules and ended with nits, and a second agent's pass over the three docs and this ledger found nothing.
 - Deferred: the Executor runbook in the private claude-toolkit repository, `mcp-configs/executor-gateway.md`, still names the program as the profile's `executor` without the `/bin/sh` wrapper, and tells the reader to boot the job out by hand before disabling the module, which a switch now does.
