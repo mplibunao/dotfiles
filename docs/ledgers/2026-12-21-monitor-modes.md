@@ -8,7 +8,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 |------|---------|---------------|---------|
 | 1. Prove each change on the real monitor and record the measurements | partial | pair · Orchestrate 1/4: monitor probes | Record the monitor mode probes on the AOC U27G4XM |
 | 2. Write the program and its automated test | done | pair · Orchestrate 2/4: monitor program and test; engineer · Refactor: monitor program | Add the monitor command for the AOC U27G4XM |
-| 3. Choose the build path with one Nix build, then install the command | pending | pair · Orchestrate 3/4: Nix build and install path | Build and install the monitor command with Nix |
+| 3. Choose the build path with one Nix build, then install the command | done | pair · Orchestrate 3/4: Nix build and install path | Build and install the monitor command with Nix |
 | 4. Run the test in CI on a macOS runner, and document the command | pending | | |
 
 ## Run setup
@@ -60,6 +60,13 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence: the CI steps with import from derivation off, the `m5-mbp` host evaluation, `nix-verify --to 3`, `nixfmt`, `statix` and `deadnix` all passed. `otool -L` lists the Swift runtime under `/usr/lib/swift`, and the built output keeps no reference to another store path.
 - Evidence: `nix store diff-closures /run/current-system ./result` printed one line: `monitor: 0.1.0, 0.1.0-fish added, 174.0 KiB`.
 - Evidence: a RepoPrompt review of the derivation ended in nits. The refactor review found nothing to restructure and shortened the tier entry's comment.
+- Finding: the live system had been switched from `bugfix/launch-agents-survive-reboot`, the branch of pull request 42, which isn't in `main`. A switch from this run's branch alone would have turned three LaunchAgent plists back into Home Manager links without their `wait4path` wrapper. The closure comparison didn't show that, because it lists packages only. A path-by-path comparison of the two system closures did.
+- Decision: the switch ran from a local branch, `integration/monitor-modes-switch`, that merges this run's branch into the branch of pull request 42. That branch was never pushed, and this run's pull request holds none of the other branch's commits. Source: orchestrator judgment, following [the command ladder](../architecture/command-ladder.md#level-2-build), which says to stop when a switch would drop work that the live system has.
+- Evidence: built from that branch, the system differed from the live one only by the `monitor` package and its Fish completions: the same LaunchAgent plists, the same activation scripts once store hashes are normalized, the same Homebrew file, and a Home Manager dry run with no file in the way and no agent reloaded.
+- Decision: I gave my password in the private prompt before the build existed, so the switch could run while I was away. Source: my request on 2026-12-21. The command ladder has the prompt name the built commit, which it could not.
+- Evidence (2026-12-21): `darwin-rebuild switch` from that branch exited with 0. In Fish, `type -a monitor` printed one path, in the Home Manager profile. The three LaunchAgents were still regular files with the `wait4path` wrapper and still loaded. The password file was deleted after the command.
+- Evidence: with the installed command, `play`, `watch` and `work` each reached their state and exited with 0, a second `work` changed nothing, and `fps` on UHD 160Hz exited with 1 without a change. A camera view showed the picture return after each change. The display ended at HDR off, mode 152 and Brightness 100.
+- Deferred: once both pull requests are in `main`, a switch from `main` gives the same system from a published commit, and the local branch `integration/monitor-modes-switch` can go.
 
 ## Parked decisions
 
