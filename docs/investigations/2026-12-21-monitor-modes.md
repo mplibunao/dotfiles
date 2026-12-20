@@ -1,6 +1,6 @@
 # Investigation: monitor modes on the AOC U27G4XM
 
-Evidence from 2026-12-21, on host `m5-mbp`: a MacBook Pro with the Apple M5 chip on macOS 27.3 (build 26C62), with the AOC U27G4XM connected over DisplayPort, which the monitor reports as its input. macOS offered 3840 × 2160 at up to 160 Hz, which fits the monitor's Dual Resolution option UHD 160Hz. MonitorControl 4.4.0 was running. Nobody was at the monitor, so every check in this report is a software reading. [Not checked](#not-checked) lists the checks that need a person.
+Evidence from 2026-12-21, on host `m5-mbp`: a MacBook Pro with the Apple M5 chip on macOS 27.3 (build 26C62), with the AOC U27G4XM connected over DisplayPort, which the monitor reports as its input. macOS offered 3840 × 2160 at up to 160 Hz, which fits the monitor's Dual Resolution option UHD 160Hz. MonitorControl 4.4.0 was running. Nobody was at the monitor. The checks in this report are software readings, except for one camera view of the screen, described under [The screen during a change](#the-screen-during-a-change). [Not checked](#not-checked) lists the checks that need a person.
 
 The report records what the `monitor` command can rely on: which calls change HDR and the refresh mode, how long each change takes, and the mode list that macOS reports. HDR (high dynamic range) is an output mode that macOS turns on or off for each display. The refresh mode is either a fixed rate or Variable, where the rate follows the content between a minimum and a maximum. Dual Resolution is a setting inside the monitor, with three options in AOC's manual: UHD 120Hz, UHD 160Hz and FHD 320Hz. DDC/CI is the channel over the display cable through which a computer reads and writes settings inside the monitor. A VCP code is the number of a standard monitor setting on that channel, such as `10` for Brightness, and AOC's own settings use a three-byte address such as `F8 E1 52`. SkyLight and MonitorPanel are private macOS frameworks, and CoreGraphics is the public macOS display API.
 
@@ -74,6 +74,16 @@ In every transition:
 - **Brightness.** VCP `10` read 100 of 100 before HDR, while HDR was on, and after each return from HDR (transitions 3 and 8). MonitorControl's `startupAction` preference is unset. In MonitorControl's source, `doNothing` is value 0, and the comment on the preference describes the other values as reading or writing the monitor at startup. Nobody pressed the brightness keys, which make MonitorControl write Brightness.
 - **AeroSpace.** After each of the eight transitions, the monitors, the workspaces on each monitor and the window count matched the baseline.
 
+## The screen during a change
+
+During the probes nobody watched the screen. Later the same night, the laptop's camera filmed the monitor while the built `monitor` program ran `play`, `watch` and `work` in turn. The film has one frame every half second, and I looked at one frame in four, so each time below is accurate to about 2 seconds.
+
+- After each of the three commands the screen was black for about 4 to 8 seconds, and then the picture came back. That covers a change of HDR and a change of the refresh mode.
+- Each command returned after 2 to 4 seconds. So the command reports success while the screen is still black, and the picture follows a few seconds later.
+- With HDR on, the desktop looked paler in the camera picture. With HDR off it looked as it did before.
+
+The DDC/CI reads that didn't answer right after two of the transitions, described below, fall inside this black period.
+
 ## DDC/CI
 
 - The probes in the sections above sent the monitor only reads: Get VCP feature requests and capabilities requests. They went through a copy of the scratch tool `ddctool.m` with its write command removed. The only writes of the day came later, in [the search for a Dual Resolution command](#the-search-for-a-dual-resolution-command).
@@ -88,7 +98,6 @@ Nobody made these looks, because each one needs a person at the monitor:
 - **The monitor's HDR indication** (the HDR line of the Information page): not checked: needs a person at the monitor. The software readings above (AOC item `F8 E1 52` and AppKit's EDR value) agree with the requested HDR state.
 - **The monitor's signal information** (the Resolution and Sync lines of the Information page): not checked: needs a person at the monitor. VCP `AE` and `AC` give the signal's frequencies but don't show Adaptive-Sync.
 - **Local Dimming** (Picture menu): not checked: needs a person at the monitor. Scans on 2026-12-20, taken with Local Dimming on Medium and then on Strong, read the same, so no DDC/CI item is known to reflect it.
-- Nobody observed whether the AOC went black during each transition, or for how long. The AOC's reconfiguration callbacks came 9 to 197 ms apart, which doesn't measure how long the screen was dark.
 - Nobody looked at System Settings > Displays. `system_profiler`, AppKit and the second read route replaced that look.
 
 ## Not run: Dual Resolution on FHD 320Hz

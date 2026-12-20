@@ -7,7 +7,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
 | 1. Prove each change on the real monitor and record the measurements | partial | pair · Orchestrate 1/4: monitor probes | Record the monitor mode probes on the AOC U27G4XM |
-| 2. Write the program and its automated test | pending | | |
+| 2. Write the program and its automated test | done | pair · Orchestrate 2/4: monitor program and test; engineer · Refactor: monitor program | Add the monitor command for the AOC U27G4XM |
 | 3. Choose the build path with one Nix build, then install the command | pending | | |
 | 4. Run the test in CI on a macOS runner, and document the command | pending | | |
 
@@ -32,6 +32,23 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence: the search for a Dual Resolution command found none. AOC's G-Menu 3.34.0 has no such command, and a write to each unidentified item that answers on this monitor changed nothing on the display. Every written value was restored. [The report](../investigations/2026-12-21-monitor-modes.md#the-search-for-a-dual-resolution-command) lists each item.
 - Decision: `fps` ships in the plan's button form, where the command asks for a press of button 2 when the monitor is on the wrong option. Source: my request on 2026-12-21 that `fps` isn't left out, and the search above. This departs from the approved plan, which ships a mode only after its probes pass.
 - Deferred: the probes with the monitor on FHD 320Hz didn't run, because only button 2 selects that option. The path of `fps` that selects 320 Hz is unproven until they do.
+
+## 2. Write the program and its automated test
+
+- Decision: `packages/monitor/modes.swift` holds the choice of one mode from a list, on plain values, and `packages/monitor/main.swift` holds every call into macOS. Source: approved plan.
+- Decision: `fps` asks for the one mode that is 1920 × 1080 at 1x, fixed, at 320 Hz. The program takes the monitor to be on FHD 320Hz when the mode list holds a 320 Hz mode. That rule is a guess until someone records the real list, and it lives in one function, `isOnFHD320Hz`. Source: orchestrator judgment.
+- Decision: `status` prints a `mode:` line that names the mode, `none`, or `unavailable`, and the refresh line carries the mode number. Source: agent judgment, from the plan's rule never to name a mode from partial state.
+- Decision: the program checks the Dual Resolution option and chooses the mode before it checks HDR support, so a wrong option gives the button instruction first. All of these checks still run before the first change. Source: agent judgment.
+- Decision: the program asks CoreGraphics for the HiDPI modes too. Without that option the list has 171 modes and lacks modes 149 and 152. Source: a measurement on this Mac.
+- Evidence: `tests/monitor-modes-test.swift` runs 30 cases and all pass. With the Variable check removed 17 cases fail, and with the option check removed 2 fail.
+- Evidence: on the real monitor, `status` matched the probe's readings. `play`, `watch` and `work` each reached their state, confirmed in a new process by both HDR read routes and the mode number. A second run of a mode changed nothing. `fps` on UHD 160Hz printed the button instruction, changed nothing and exited with 1. The built-in screen and the AeroSpace window map were the same before and after, and Brightness read 100 after each return from HDR.
+- Evidence: an interrupt between the two changes of `work`, run from `play`, left HDR off with Variable refresh. `status` reported that as mode `none`, and the next `work` finished the change.
+- Evidence: a camera view of the monitor showed the picture in all three modes. After each change the screen was black for about 4 to 8 seconds first, as [the report](../investigations/2026-12-21-monitor-modes.md#the-screen-during-a-change) describes.
+- Evidence: a RepoPrompt review and five follow-up rounds ended in nits. Nine findings were fixed. Two stayed: the read-back poll compares mode numbers across display lookups, which the final check covers with a fresh read; and a failed display list call gets the instruction for a missing desktop session.
+- Decision: the refactor loop applied two changes, one helper for both read-back polls and a minimum-rate read for the current mode only. The program's output and exit status for `status`, `play`, `watch`, `work` and `fps` were identical before and after. Source: a RepoPrompt refactor review.
+- Decision: the test keeps the full recorded mode list, which the review proposed to trim. The plan has the test copy the recorded list, and the full copy can be checked against the report line by line. Source: approved plan.
+- Deferred: three small cleanups from the follow-up review that don't change what the command does: `chooseMode` returning a mode number in place of a whole mode, opening SkyLight once for its three symbols, and one definition for the 3-second limit that the two timeout messages repeat.
+- Deferred, each needs a person at the monitor: a run with the AOC detached, a look at the monitor's own menu, the brightness keys after HDR goes off, and the path of `fps` that selects 320 Hz. A display that gets a new ID after a change never happened, so that path is untested as well.
 
 ## Parked decisions
 
