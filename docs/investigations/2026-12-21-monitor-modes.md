@@ -1,0 +1,182 @@
+# Investigation: monitor modes on the AOC U27G4XM
+
+Evidence from 2026-12-21, on host `m5-mbp`: a MacBook Pro with the Apple M5 chip on macOS 27.3 (build 26C62), with the AOC U27G4XM connected over DisplayPort, which the monitor reports as its input. macOS offered 3840 × 2160 at up to 160 Hz, which fits the monitor's Dual Resolution option UHD 160Hz. MonitorControl 4.4.0 was running. Nobody was at the monitor, so every check in this report is a software reading. [Not checked](#not-checked) lists the checks that need a person.
+
+The report records what the `monitor` command can rely on: which calls change HDR and the refresh mode, how long each change takes, and the mode list that macOS reports. HDR (high dynamic range) is an output mode that macOS turns on or off for each display. The refresh mode is either a fixed rate or Variable, where the rate follows the content between a minimum and a maximum. Dual Resolution is a setting inside the monitor, with three options in AOC's manual: UHD 120Hz, UHD 160Hz and FHD 320Hz. DDC/CI is the channel over the display cable through which a computer reads and writes settings inside the monitor. A VCP code is the number of a standard monitor setting on that channel, such as `10` for Brightness, and AOC's own settings use a three-byte address such as `F8 E1 52`. SkyLight and MonitorPanel are private macOS frameworks, and CoreGraphics is the public macOS display API.
+
+## Results
+
+| Question | Result |
+|---|---|
+| HDR route | SkyLight's `SLSDisplaySetHDRModeEnabled(display, 1 or 0)`. It turned HDR on and off with the fixed 160 Hz mode and with the Variable mode, and returned 0 each time. The probe didn't call MonitorPanel's `setPreferHDRModes:`, because SkyLight passed. |
+| Refresh mode route | The public `CGConfigureDisplayWithDisplayMode` between `CGBeginDisplayConfiguration` and `CGCompleteDisplayConfiguration(.permanently)`, with the mode found by MonitorPanel's `modeNumber`. It selected the Variable mode and the fixed 160 Hz mode, with HDR on and with HDR off. The probe didn't call the private `CGSConfigureDisplayMode`, because the public call passed. |
+| Order | HDR first, then the refresh mode. In these transitions HDR worked with both refresh modes, an HDR change didn't change the mode number, and the mode list was the same with HDR on and off, so the order didn't change the result. |
+| Read-back time limit and polling interval | The `monitor` program keeps its starting values: 3 seconds and 100 ms, counted from the moment the setter returns. The probe itself polled every 20 ms. In all eight transitions, the window server's last reconfiguration callback for the AOC came before the setter returned, and the first read after the return already showed the new value. The slowest transition took 1,535 ms from the start of the call to that read. |
+| Modes that ship | `work`, `play` and `watch`, because HDR works with the fixed 160 Hz mode and with the Variable mode. |
+| `fps` | `fps` is meant to set HDR off and a fixed 320 Hz. Whether it ships, and whether it needs button 2 or the Mac can switch Dual Resolution itself, isn't decided, because the Dual Resolution probes didn't run. [Not run](#not-run-dual-resolution-and-the-ddcci-switch) says what they need. |
+
+## Probe calls and checks
+
+The probe is a throwaway Swift program outside the repository, built with `xcrun swiftc` (Xcode's Swift 6.4.4). It calls macOS the way the `monitor` program will:
+
+- **Display lookup.** `CGGetOnlineDisplayList`, joined to `NSScreen.screens` through each screen's `NSScreenNumber`. The lookup takes the one display that isn't built in, isn't in a mirror set, and has the `localizedName` `U27G4XM`. It returned CoreGraphics display ID 2 at every read.
+- **HDR.** `SLSDisplaySupportsHDRMode`, `SLSDisplayIsHDRModeEnabled` and `SLSDisplaySetHDRModeEnabled`, loaded from SkyLight with `dlsym` and called through C function types. The second read route is `hasHDRModes` and `preferHDRModes` on the `MPDisplay` of a new `MPDisplayMgr`, called through `method(for:)` and C function types after a `responds(to:)` check. On macOS 27.3, MonitorPanel has every selector the `monitor` program needs, and `setPreferHDRModes:` takes a `BOOL`.
+- **Modes.** `CGDisplayCopyAllDisplayModes` with `kCGDisplayShowDuplicateLowResolutionModes`, joined to `MPDisplay.allModes` where `ioDisplayModeID` equals `modeNumber`. For every mode number in both lists, the logical and pixel sizes agree.
+- **Reads after a change.** SkyLight and the current CoreGraphics mode every 20 ms. The logged reads of these took at most 1 ms each. MonitorPanel once, after 3 seconds in which no sample showed the old value. A full read, which is the lookup plus SkyLight, CoreGraphics and MonitorPanel, took about 187 to 418 ms in this run. A CoreGraphics reconfiguration callback recorded when the window server reconfigured each display.
+- **Checks in a new process.** After each change, a separate process read everything again, so a value cached inside the probe couldn't hide a change.
+
+These checks replaced the looks at System Settings and at the monitor. Each one reads something other than the getter under test:
+
+- **AppKit.** `NSScreen.maximumPotentialExtendedDynamicRangeColorComponentValue`, the potential EDR (extended dynamic range) value, says how far above standard white the display can show. For the AOC it read 1.000 with HDR off and 12.608 with HDR on.
+- **The monitor's HDR item.** AOC item `F8 E1 52`, read over DDC/CI, was 0 of 3 with HDR off and 4 of 7 with HDR on. AOC's manual says that the monitor replaces its HDR Mode setting with an HDR setting that has more options while it receives an HDR signal. The item's range and value follow the HDR state the way that description predicts, so the read corroborates that the monitor received an HDR signal.
+- **`system_profiler SPDisplaysDataType`.** Its Resolution and "UI Looks like" lines were the same in all four states ("UI Looks like: 1920 x 1080 @ 160.00Hz"), so they show neither HDR nor Variable refresh.
+- **The monitor's frequency readings.** VCP `AE` (vertical frequency) read 161.14 Hz and VCP `AC` (horizontal frequency) read 352.9 kHz in all four states. They fit a 3840 × 2160 signal at about 160 Hz and don't tell the Variable mode from the fixed one.
+
+Two macOS readings confirmed the Variable mode: the CoreGraphics current mode number and MonitorPanel's current mode. No reading from the monitor told it apart: the frequency readings, and every DDC/CI item that answered in both scans, were the same with the fixed and the Variable mode.
+
+## Baseline and end state
+
+A read in a new process before the first change and after the last change gave the same values:
+
+- HDR off by SkyLight and by MonitorPanel. HDR supported: `SLSDisplaySupportsHDRMode` 1 and `hasHDRModes` 1.
+- Mode 152: looks like 1920 × 1080, 3840 × 2160 pixels (HiDPI at 2x), fixed 160 Hz. It's the display's default mode.
+- AppKit's potential EDR value 1.000.
+- Brightness (VCP `10`) 100 of 100, and item `F8 E1 52` 0 of 3.
+- AeroSpace: workspace 1 on `U27G4XM` with 8 windows, workspace 2 on the built-in display, and `U27G4XM` the main monitor.
+
+Other DDC/CI readings at the baseline: Contrast 50 of 100, color preset (`14`) 6, game mode preset (`DC`) 0, input (`60`) DisplayPort, Overdrive 0 of 4, DCR 0 of 1, Eco Adjustment 0 of 7, Game Color 10 of 20, LowBlue Mode 0 of 4, Gamma 0 of 4, `E2 A0 06` 3 of 3, and Color Space (`E2 A0 20`) 0 of 2. The capabilities string was byte for byte the one saved on 2026-12-20. The full read scans matched the scans saved on 2026-12-20 except for VCP `AE` (160.41 Hz then, 161.14 Hz now), VCP `C0` (usage time) and the AOC items with no identified setting, described under [DDC/CI](#ddcci).
+
+## Single-setting transitions
+
+`work` is HDR off with fixed 160 Hz, `watch` is HDR on with fixed 160 Hz, and `play` is HDR on with Variable. HDR off with Variable is a fourth state, which no mode uses. The probe started at `work`, ran each single-setting transition between these states once, and ended at `work`. Each time runs from the start of the call.
+
+| # | From → to | Change | Call returned | First read showing the new value | AOC reconfiguration |
+|---|---|---|---|---|---|
+| 1 | `work` → `watch` | HDR on | 1,534 ms | 1,535 ms | 1,325 to 1,519 ms |
+| 2 | `watch` → `play` | Variable, mode 149 | 1,165 ms | 1,166 ms | 1,132 to 1,149 ms |
+| 3 | `play` → no mode | HDR off | 1,294 ms | 1,295 ms | 1,089 to 1,286 ms |
+| 4 | no mode → `work` | fixed 160 Hz, mode 152 | 1,136 ms | 1,136 ms | 1,116 to 1,134 ms |
+| 5 | `work` → no mode | Variable, mode 149 | 1,138 ms | 1,138 ms | 1,127 to 1,136 ms |
+| 6 | no mode → `play` | HDR on | 1,303 ms | 1,303 ms | 1,097 to 1,269 ms |
+| 7 | `play` → `watch` | fixed 160 Hz, mode 152 | 1,146 ms | 1,146 ms | 1,073 to 1,126 ms |
+| 8 | `watch` → `work` | HDR off | 1,256 ms | 1,257 ms | 1,172 to 1,232 ms |
+
+In every transition:
+
+- No sample in 3 seconds of polling every 20 ms showed the old value again, MonitorPanel agreed at the end, and a new process agreed after the probe had exited. Both changes were still in effect when checked from a new process.
+- Every sample found the display in the online list as ID 2. Because the ID never changed, the run didn't test the program's lookup against a new ID, so it didn't show whether `NSScreen.screens` updates inside a process that has no `NSApplication`.
+- An HDR change didn't change the mode number, and a mode change didn't change HDR.
+- The reconfiguration callback also fired for the built-in display (ID 1), which no call targeted. Its mode and HDR state weren't read.
+- In the current geometry there was exactly one candidate for each refresh mode, with HDR on and off: mode 149 for Variable and mode 152 for fixed 160 Hz.
+
+## Brightness and AeroSpace
+
+- **Brightness.** VCP `10` read 100 of 100 before HDR, while HDR was on, and after each return from HDR (transitions 3 and 8). MonitorControl's `startupAction` preference is unset. In MonitorControl's source, `doNothing` is value 0, and the comment on the preference describes the other values as reading or writing the monitor at startup. Nobody pressed the brightness keys, which make MonitorControl write Brightness.
+- **AeroSpace.** After each of the eight transitions, the monitors, the workspaces on each monitor and the window count matched the baseline.
+
+## DDC/CI
+
+- This run sent the monitor only reads: Get VCP feature requests and capabilities requests. They went through a copy of the scratch tool `ddctool.m` with its write command removed, and the run sent no write of any kind.
+- Full scans read standard codes `00` to `FF` and items `00` to `FF` of the AOC pages `F8 E1` and `E2 A0`. The scans at fixed 160 Hz with HDR off and with HDR on differ only in `F8 E1 52`, which changes with HDR, and in the two items read right after it, which have no identified setting. The two scans with HDR on, at fixed 160 Hz and with the Variable mode, differ only in 26 items that didn't answer in the Variable scan. No item that answered in both changed.
+- Many AOC items match no known setting and look unsupported, yet they answer. Their current value doesn't behave like a setting's value. Across one block of these items the value was 3 on 2026-12-20 and 0 on 2026-12-21, while the named settings read the same on both days. The two items read right after `F8 E1 52` showed 4 once `F8 E1 52` changed to 4. Most of them report a maximum in the thousands or tens of thousands, such as 65285, where the named AOC items report maxima from 1 to 20. `F8 E1 5B` and `F8 E1 A3` report 5. A difference in one of these items between two readings is weak evidence, and the maximum alone doesn't single them out.
+- In the checks right after transitions 6 and 7, reads of VCP `10` and `AE` didn't answer within four tries, while `AC` in the same check and `F8 E1 52` right after it did answer. The same reads answered when repeated 6 seconds (after transition 6) and 7 seconds (after transition 7) after the check began. After the other six transitions, these reads answered in the check itself. In the scan with the Variable mode, which tries each item twice, 26 AOC items didn't answer. One of them, `F8 E1 22`, reads 0 of 1 like a real item and answered on three retries. The other 25 report maxima between 1,541 and 64,261.
+
+## Not checked
+
+Nobody made these looks, because each one needs a person at the monitor:
+
+- **The monitor's HDR indication** (the HDR line of the Information page): not checked: needs a person at the monitor. The software readings above (AOC item `F8 E1 52` and AppKit's EDR value) agree with the requested HDR state.
+- **The monitor's signal information** (the Resolution and Sync lines of the Information page): not checked: needs a person at the monitor. VCP `AE` and `AC` give the signal's frequencies but don't show Adaptive-Sync.
+- **Local Dimming** (Picture menu): not checked: needs a person at the monitor. Scans on 2026-12-20, taken with Local Dimming on Medium and then on Strong, read the same, so no DDC/CI item is known to reflect it.
+- Nobody observed whether the AOC went black during each transition, or for how long. The AOC's reconfiguration callbacks came 9 to 197 ms apart, which doesn't measure how long the screen was dark.
+- Nobody looked at System Settings > Displays. `system_profiler`, AppKit and the second read route replaced that look.
+
+## Not run: Dual Resolution and the DDC/CI switch
+
+These Dual Resolution probes didn't run, because each one needs a person at the monitor:
+
+- **FHD 320Hz, switched with button 2:** whether the display returns as `U27G4XM`, its mode list, the mode macOS selects, whether a 1920 × 1080 mode at 320 Hz exists, whether HDR support remains, and selecting the 320 Hz mode.
+- **Back to UHD 160Hz, switched with button 2:** the resolution, scaling, refresh mode and HDR state that macOS restores, and how long the display takes to return.
+- **Whether the Mac can switch Dual Resolution:** read scans on both options compared item by item and, if exactly one item differs, one supervised write.
+
+They need a person to press button 2 twice, to FHD 320Hz and back, while the probe reads, and a person watching the monitor for the write. Until they run, `fps` isn't proven, its form isn't chosen, and no probe has written to the monitor. The full read scans on UHD 160Hz from this run are the baseline for that comparison.
+
+One option is ruled out without the button. AOC's own Windows program, G-Menu 3.34.0, lists the U27G4XM as supported and has no command for Dual Resolution. Its installer came from AOC's site and was unpacked and decompiled, never run. The program sends only the items in its fixed tables for the pages `F8 E1` and `E2 A0`, and none of them is Dual Resolution. Its own "Resolution" control asks Windows to change the display mode and sends nothing over DDC/CI. The same tables give no name to the items that answer on this monitor and match no known setting. This doesn't prove that the monitor refuses such a write. It shows that AOC's software has no command to copy, so the item-by-item comparison above is the only way left to find one.
+
+## Mode list on UHD 160Hz
+
+The list is the same with HDR off and with HDR on. These are the facts the choice of a mode depends on:
+
+- CoreGraphics lists 369 mode numbers and MonitorPanel lists 425. Of the 425, 274 are usable for the desktop and visible to the user, 95 appear in both lists but aren't usable or visible, and 56 appear only in MonitorPanel and aren't visible.
+- Every rate is a whole number from 30 to 160 Hz.
+- 67 modes are Variable (`isVRR` 1). Each Variable mode has `minRefreshRate` 48, and each fixed mode has `minRefreshRate` equal to its rate.
+- The `ioFlags` don't mark Variable modes. Mode 149, which is Variable, has `0x2000003`, the same as the fixed modes 154 to 165 in its geometry. Across the usable modes, Variable and fixed modes share the values `0x3` and `0x2000003`. Mode 152, the default mode, has `0x2000007`.
+- A geometry is one pair of logical size and pixel size. The list has 36 usable geometries:
+  - 31 have exactly one fixed 160 Hz mode and exactly one Variable 160 Hz mode.
+  - 5 have no 160 Hz mode: 800 × 600 at 1x, 832 × 624 at 1x, 960 × 1080 at 1920 × 2160 pixels, 1280 × 1024 at 1x, and 1920 × 2160 at 1x.
+  - 6 have a second Variable mode with a lower maximum rate: 960 × 540 at 1920 × 1080 pixels (18 and 20), 1024 × 768 at 1x (45 and 49), 1280 × 720 at 1x (64 and 76), 1280 × 720 at 2560 × 1440 pixels (63 and 69), 1920 × 1080 at 1x (151 and 156), and 2560 × 1440 at 1x (203 and 207). In this list, requiring `isVRR` 1 and 160 Hz within 0.1 Hz leaves one mode in each.
+
+The full list follows. Each line gives the logical size, the pixel size, and then `number:rate` for every mode with that geometry. The rate is in Hz. For a Variable mode it's the maximum rate, and the minimum is 48 Hz. The letters after the rate mean:
+
+- No letter: fixed, listed by CoreGraphics and MonitorPanel, usable for the desktop and visible.
+- `V`: Variable, listed by CoreGraphics and MonitorPanel, usable for the desktop and visible.
+- `x` or `Vx`: fixed or Variable, listed by both, but CoreGraphics marks it not usable for the desktop and MonitorPanel marks it not visible.
+- `m` or `Vm`: fixed or Variable, listed only by MonitorPanel and not visible. CoreGraphics has no mode with that number, so the public route can't select it and it can't be a desktop candidate.
+
+```text
+400x300    800x600    330:120x 331:120Vx 332:100x 333:75x 334:72x 335:60x 336:56x
+416x312    832x624    337:75Vx 338:75x
+512x384    1024x768   339:160x 340:160Vx 341:144x 342:120x 343:120Vx 344:120x 345:100x 346:100x 347:75x 348:75x 349:70x 350:60x 351:60x 352:30x
+640x360    1280x720   353:160x 354:160Vx 355:144x 356:120x 357:100x 358:75x 359:60x 360:60Vx 361:60x 362:50x 363:30x
+640x480    640x480    372:120x 373:120Vx 374:100x 375:75x 376:72x 377:67x 378:60x
+640x480    1280x960   364:160Vx 365:160x 366:144x 367:120x 368:100x 369:75x 370:60x 371:30x
+640x512    1280x1024  379:75x 380:75Vx 381:60x
+672x378    1344x756   382:160x 383:160Vx 384:144x 385:120x 386:100x 387:75x 388:60x 389:30x
+672x504    1344x1008  390:160Vx 391:160x 392:144x 393:120x 394:100x 395:75x 396:60x 397:30x
+720x400    720x400    398:70x 399:70Vx
+720x480    720x480    400:60x 401:60Vx
+720x576    720x576    402:50Vx 403:50x
+800x450    1600x900   404:160x 405:160Vx 406:144x 407:120x 408:100x 409:75x 410:60x 411:30x
+800x600    800x600    4:120 5:120V 7:100 9:75 10:72 12:60 13:56
+800x600    1600x1200  0:160V 1:160 2:144 3:120 6:100 8:75 11:60 14:30
+832x624    832x624    15:75V 16:75
+960x540    1920x1080  17:160 18:160V 19:144 20:120V 21:120 22:100 23:75 24:60 25:50 26:30 412:120x 413:60x
+960x1080   1920x2160  27:60 28:60V
+1024x576   1024x576   31:160 32:160V 34:144 36:120 38:100 40:75 42:60 44:30
+1024x576   2048x1152  29:160 30:160V 33:144 35:120 37:100 39:75 41:60 43:30
+1024x768   1024x768   45:160V 46:160 47:144 48:120 49:120V 50:100 51:75 52:70 53:60 54:30 414:120x 415:100x 416:75x 417:60x
+1024x768   2048x1536  274:160Vm 275:160m 276:144m 277:120m 278:100m 279:75m 280:60m 281:30m
+1152x648   2304x1296  55:160 56:160V 57:144 58:120 59:100 60:75 61:60 62:30
+1280x720   1280x720   64:160V 65:160 67:144 71:120 72:100 75:75 76:60V 78:60 79:50 81:30 420:60x
+1280x720   2560x1440  63:160V 66:160 68:144 69:144V 70:120 73:100 74:75 77:60 80:30 418:144x 419:120x
+1280x960   1280x960   82:160V 83:160 84:144 85:120 86:100 87:75 88:60 89:30
+1280x960   2560x1920  282:160m 283:160Vm 284:144m 285:120m 286:100m 287:75m 288:60m 289:30m
+1280x1024  1280x1024  90:75 91:75V 92:60
+1344x756   1344x756   93:160 94:160V 95:144 96:120 97:100 98:75 99:60 100:30
+1344x756   2688x1512  290:160Vm 291:160m 292:144m 293:120m 294:100m 295:75m 296:60m 297:30m
+1344x1008  1344x1008  101:160V 102:160 103:144 104:120 105:100 106:75 107:60 108:30
+1344x1008  2688x2016  298:160m 299:160Vm 300:144m 301:120m 302:100m 303:75m 304:60m 305:30m
+1504x846   3008x1692  109:160 110:160V 111:144 112:120 113:100 114:75 115:60 116:30
+1600x900   1600x900   117:160V 118:160 121:144 123:120 125:100 127:75 130:60 132:30
+1600x900   3200x1800  119:160 120:160V 122:144 124:120 126:100 128:75 129:60 131:30
+1600x1200  1600x1200  133:160 134:160V 135:144 136:120 137:100 138:75 139:60 140:30
+1600x1200  3200x2400  306:160m 307:160Vm 308:144m 309:120m 310:100m 311:75m 312:60m 313:30m
+1680x945   3360x1890  141:160V 142:160 143:144 144:120 145:100 146:75 147:60 148:30
+1920x1080  1920x1080  150:160 151:160V 153:144 156:120V 157:120 159:100 160:75 163:60 164:50 166:30 421:120x 422:60x
+1920x1080  3840x2160  149:160V 152:160 154:144 155:120 158:100 161:75 162:60 165:30
+1920x2160  1920x2160  167:60 168:60V
+2048x1152  2048x1152  169:160 171:160V 174:144 175:120 178:100 180:75 181:60 183:30
+2048x1152  4096x2304  170:160 172:160V 173:144 176:120 177:100 179:75 182:60 184:30
+2304x1296  2304x1296  187:160 188:160V 190:144 191:120 193:100 196:75 198:60 200:30
+2304x1296  4608x2592  185:160V 186:160 189:144 192:120 194:100 195:75 197:60 199:30
+2560x1440  2560x1440  203:160V 204:160 205:144 207:144V 208:120 211:100 212:75 214:60 217:30 423:144x 424:120x
+2560x1440  5120x2880  201:160V 202:160 206:144 209:120 210:100 213:75 215:60 216:30
+3008x1692  3008x1692  220:160 221:160V 222:144 224:120 226:100 229:75 230:60 232:30
+3008x1692  6016x3384  218:160 219:160V 223:144 225:120 227:100 228:75 231:60 233:30
+3200x1800  3200x1800  236:160 237:160V 239:144 241:120 243:100 245:75 247:60 249:30
+3200x1800  6400x3600  234:160V 235:160 238:144 240:120 242:100 244:75 246:60 248:30
+3360x1890  3360x1890  251:160 253:160V 255:144 256:120 258:100 261:75 263:60 264:30
+3360x1890  6720x3780  250:160 252:160V 254:144 257:120 259:100 260:75 262:60 265:30
+3840x2160  3840x2160  266:160 267:160V 268:144 269:120 270:100 271:75 272:60 273:30
+3840x2160  7680x4320  314:160Vm 315:160m 316:144m 317:144Vm 318:120m 319:120Vm 320:100m 321:75Vm 322:75m 323:72m 324:70m 325:60m 326:60Vm 327:56m 328:50m 329:30m
+```
