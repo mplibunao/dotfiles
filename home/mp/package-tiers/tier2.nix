@@ -71,6 +71,9 @@
     # Media / audio
     whisper-cpp # whisper.cpp CLI (provides `whisper-cli`) for local audio transcription
 
+    # Display
+    (pkgs.callPackage ../../../packages/monitor { }) # Switches the AOC U27G4XM between HDR and refresh-rate modes
+
     # Native build tooling
     cmake # CMake 3.28+; required by whisper.cpp build-xcframework.sh for the voiceink-update from-source VoiceInk build
   ];

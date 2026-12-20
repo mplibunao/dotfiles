@@ -8,7 +8,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 |------|---------|---------------|---------|
 | 1. Prove each change on the real monitor and record the measurements | partial | pair · Orchestrate 1/4: monitor probes | Record the monitor mode probes on the AOC U27G4XM |
 | 2. Write the program and its automated test | done | pair · Orchestrate 2/4: monitor program and test; engineer · Refactor: monitor program | Add the monitor command for the AOC U27G4XM |
-| 3. Choose the build path with one Nix build, then install the command | pending | | |
+| 3. Choose the build path with one Nix build, then install the command | pending | pair · Orchestrate 3/4: Nix build and install path | Build and install the monitor command with Nix |
 | 4. Run the test in CI on a macOS runner, and document the command | pending | | |
 
 ## Run setup
@@ -49,6 +49,17 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Decision: the test keeps the full recorded mode list, which the review proposed to trim. The plan has the test copy the recorded list, and the full copy can be checked against the report line by line. Source: approved plan.
 - Deferred: three small cleanups from the follow-up review that don't change what the command does: `chooseMode` returning a mode number in place of a whole mode, opening SkyLight once for its three symbols, and one definition for the 3-second limit that the two timeout messages repeat.
 - Deferred, each needs a person at the monitor: a run with the AOC detached, a look at the monitor's own menu, the brightness keys after HDR goes off, and the path of `fps` that selects 320 Hz. A display that gets a new ID after a change never happened, so that path is untested as well.
+
+## 3. Choose the build path with one Nix build, then install the command
+
+- Evidence: the one Nix build of the package alone succeeded on the current nixpkgs pin. The compiler was Swift 6.4.2 from the binary cache, the link ran locally with `ld64` 957.1, and no `Trace/BPT trap` appeared. The built binary ran `monitor status`.
+- Decision: `monitor` takes the Nix path. `packages/monitor/default.nix` builds it and a tier 2 entry installs it. No build command for Xcode's tools goes into the runbook. Source: the approved plan's table of build outcomes.
+- Finding: the `ld` crash that three comments in this repository record didn't happen for this link on macOS 27.3. Those comments are unchanged, because the plan makes them a separate change.
+- Decision: the build passes `-target "arm64-apple-macosx$MACOSX_DEPLOYMENT_TARGET"` to `swiftc`. Without it `swiftc` ignored the deployment target, and the binary recorded the building Mac's macOS version as its minimum. Source: a measurement in the build.
+- Decision: the package's version is `0.1.0`, and its tier 2 entry starts a new `# Display` group. Source: agent judgment.
+- Evidence: the CI steps with import from derivation off, the `m5-mbp` host evaluation, `nix-verify --to 3`, `nixfmt`, `statix` and `deadnix` all passed. `otool -L` lists the Swift runtime under `/usr/lib/swift`, and the built output keeps no reference to another store path.
+- Evidence: `nix store diff-closures /run/current-system ./result` printed one line: `monitor: 0.1.0, 0.1.0-fish added, 174.0 KiB`.
+- Evidence: a RepoPrompt review of the derivation ended in nits. The refactor review found nothing to restructure and shortened the tier entry's comment.
 
 ## Parked decisions
 
