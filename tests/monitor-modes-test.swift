@@ -231,6 +231,9 @@ struct MonitorModesTest {
     expectName("HDR off with fixed 320 Hz at 1920 x 1080 1x is fps", hdr: false, mode: 500, in: fhd320, .fps)
     expectName("fixed 320 Hz at 960 x 540 HiDPI is no mode", hdr: false, mode: 510, in: fhd320, nil)
 
+    // Deliberately wrong, to see the CI job fail. This branch is never merged.
+    expectName("deliberately failing case", hdr: false, mode: 152, in: uhd160, .play)
+
     print("\(cases) cases, \(failures) failed")
     exit(failures == 0 ? 0 : 1)
   }
