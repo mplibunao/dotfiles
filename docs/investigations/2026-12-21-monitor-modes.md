@@ -137,6 +137,17 @@ VCP `B4` reads 1 of 2 on UHD 160Hz. Three values would fit the three Dual Resolu
 
 This doesn't prove that the monitor has no such command. An item that answers only on another option, or a command outside these codes and pages, isn't ruled out. It does mean that the `monitor` program has no command to send, so it doesn't use DDC/CI at all.
 
+## The Nix build on macOS 27.3
+
+Later the same day, Nix built the `monitor` program from `packages/monitor/default.nix` on this Mac. It was one build of the package alone, on the nixpkgs revision that `flake.lock` pins (`7687e73`), before anything installed it.
+
+- The compiler was Swift 6.4.2, downloaded from the binary cache.
+- The link step ran on this Mac with `ld64` 957.1 and finished. It didn't stop with `Trace/BPT trap: 5`, the crash that a comment in `hosts/m5-mbp/configuration.nix` records for every local link step on this machine.
+- The built binary ran `monitor status`.
+- `otool -L` lists the Swift runtime libraries under `/usr/lib/swift`, which macOS provides, and the built output refers to no other store path. The compiler stays a build input.
+- Without the option `-target "arm64-apple-macosx$MACOSX_DEPLOYMENT_TARGET"`, `swiftc` ignored the deployment target that the Nix build sets, and the binary recorded the macOS version of the Mac that built it as its minimum. The derivation passes that option.
+- For a build of the whole system that included the package, `nix store diff-closures` against the live system printed one line: `monitor: 0.1.0, 0.1.0-fish added, 174.0 KiB`.
+
 ## Mode list on UHD 160Hz
 
 The list is the same with HDR off and with HDR on. These are the facts the choice of a mode depends on:

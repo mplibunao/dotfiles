@@ -9,7 +9,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 | 1. Prove each change on the real monitor and record the measurements | partial | pair · Orchestrate 1/4: monitor probes | Record the monitor mode probes on the AOC U27G4XM |
 | 2. Write the program and its automated test | done | pair · Orchestrate 2/4: monitor program and test; engineer · Refactor: monitor program | Add the monitor command for the AOC U27G4XM |
 | 3. Choose the build path with one Nix build, then install the command | done | pair · Orchestrate 3/4: Nix build and install path | Build and install the monitor command with Nix |
-| 4. Run the test in CI on a macOS runner, and document the command | pending | | |
+| 4. Run the test in CI on a macOS runner, and document the command | done | pair · Orchestrate 4/4: CI test job and documents | Test the monitor mode choice in CI and document the command |
 
 ## Run setup
 
@@ -67,6 +67,17 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence (2026-12-21): `darwin-rebuild switch` from that branch exited with 0. In Fish, `type -a monitor` printed one path, in the Home Manager profile. The three LaunchAgents were still regular files with the `wait4path` wrapper and still loaded. The password file was deleted after the command.
 - Evidence: with the installed command, `play`, `watch` and `work` each reached their state and exited with 0, a second `work` changed nothing, and `fps` on UHD 160Hz exited with 1 without a change. A camera view showed the picture return after each change. The display ended at HDR off, mode 152 and Brightness 100.
 - Deferred: once both pull requests are in `main`, a switch from `main` gives the same system from a published commit, and the local branch `integration/monitor-modes-switch` can go.
+
+## 4. Run the test in CI on a macOS runner, and document the command
+
+- Decision: `.github/workflows/monitor-test.yml` is a workflow of its own with one job on `macos-latest`. No rule requires the job, and `continue-on-error` stays off. Source: approved plan.
+- Decision: a `flake.lock` update that would make Nix compile Swift itself waits until the binary cache has Swift for the new nixpkgs revision. `monitor` doesn't move to a build outside Nix. The plan left this open. Source: orchestrator judgment. It can be reversed in the runbook.
+- Decision: no ADR. The plan asked the question only for a build outside Nix, which wasn't needed. Source: [Docs and records](../architecture/docs-and-records.md).
+- Evidence: `actionlint` reported nothing for the workflow. Its two commands, run with only the system `PATH`, printed 30 cases and 0 failed. Every link the documents add resolves.
+- Evidence: GitHub's "Actions limits" page gives no queue limit for a job on a GitHub-hosted runner and cancels a workflow run after 35 days, so a job that waits for a macOS runner is cancelled at worst and doesn't fail. The repository has one active ruleset on `main`, with no required status checks, and no branch protection.
+- Evidence: a RepoPrompt review and five follow-up rounds ended with no findings. A second agent's pass over the runbook led to four fixes to steps a reader couldn't act on.
+- Decision: the refactor review led to two cuts of repeated text. The workflow's header and the runbook now point to [Cross-platform](../architecture/cross-platform.md#continuous-integration) for what the CI job covers, and the runbook leaves the command's measured duration to the investigation report. Source: a RepoPrompt refactor review.
+- Deferred: the three comments in this repository about the `ld` crash still describe macOS 26. The plan makes updating them a separate change.
 
 ## Parked decisions
 

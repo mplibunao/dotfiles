@@ -1,0 +1,42 @@
+name: Monitor Test
+
+# Runs tests/monitor-modes-test.swift, the test of how the monitor command
+# chooses a display mode, on a macOS runner. The "Continuous Integration"
+# section of docs/architecture/cross-platform.md says what the job covers and
+# why no rule requires it. continue-on-error stays off, because it would also
+# hide a real test failure.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/monitor/**'
+      - 'tests/monitor-modes-test.swift'
+      - '.github/workflows/monitor-test.yml'
+  pull_request:
+    paths:
+      - 'packages/monitor/**'
+      - 'tests/monitor-modes-test.swift'
+      - '.github/workflows/monitor-test.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: monitor modes test
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The binary goes to the runner's temporary folder, outside the checkout.
+      - name: Build the test
+        run: xcrun swiftc packages/monitor/modes.swift tests/monitor-modes-test.swift -o "$RUNNER_TEMP/monitor-modes-test"
+
+      - name: Run the test
+        run: '"$RUNNER_TEMP/monitor-modes-test"'
