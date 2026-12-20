@@ -33,6 +33,7 @@ let
   cfg = config.mp.cliProxyDashboard;
   key = import ./management-key.nix { inherit lib; };
   loadAgent = import ./launch-agent.nix { inherit lib; };
+  launchAgentFile = import ../launch-agent-file.nix { inherit lib; };
 
   label = "com.mp.cli-proxy-dashboard";
   home = config.home.homeDirectory;
@@ -78,9 +79,7 @@ let
     StandardErrorPath = "${logDir}/cli-proxy-dashboard.err.log";
   };
 
-  launchAgentPlist = pkgs.writeText "${label}.plist" (
-    lib.generators.toPlist { escape = true; } plistAttrs
-  );
+  launchAgentPlist = pkgs.writeText "${label}.plist" (launchAgentFile.plistText plistAttrs);
 
 in
 {
@@ -159,90 +158,104 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = cfg.host == "127.0.0.1" || cfg.host == "localhost";
-        message = "mp.cliProxyDashboard.host must be 127.0.0.1 or localhost.";
-      }
-      {
-        assertion = lib.hasPrefix "/" cfg.repoDir;
-        message = "mp.cliProxyDashboard.repoDir must be an absolute path.";
-      }
-      {
-        assertion = lib.hasPrefix "/" dataDir && !lib.hasInfix "/nix/store/" dataDir;
-        message = "CLIProxy dashboard DATA_DIR must be an absolute path outside the Nix store.";
-      }
-      {
-        assertion = lib.hasPrefix "/" cfg.secretsFile && !lib.hasInfix "/nix/store/" cfg.secretsFile;
-        message = "mp.cliProxyDashboard.secretsFile must be an absolute path outside the Nix store.";
-      }
-      {
-        assertion = lib.match "[A-Za-z_][A-Za-z0-9_]*" cfg.managementKeyVariable != null;
-        message = "mp.cliProxyDashboard.managementKeyVariable must be a shell variable name.";
-      }
-      {
-        assertion = lib.match "[A-Za-z_][A-Za-z0-9_]*" cfg.listenHostVariable != null;
-        message = "mp.cliProxyDashboard.listenHostVariable must be a shell variable name.";
-      }
-      {
-        assertion = lib.match "[A-Za-z_][A-Za-z0-9_]*" cfg.listenPortVariable != null;
-        message = "mp.cliProxyDashboard.listenPortVariable must be a shell variable name.";
-      }
-    ];
+  config = lib.mkMerge [
+    (lib.mkIf (!cfg.enable) {
+      home.activation.removeCliProxyDashboardAgent = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+        launchAgentFile.unloadAndRemove { inherit label plistPath; }
+      );
+    })
+    (lib.mkIf cfg.enable {
+      assertions = [
+        {
+          assertion = cfg.host == "127.0.0.1" || cfg.host == "localhost";
+          message = "mp.cliProxyDashboard.host must be 127.0.0.1 or localhost.";
+        }
+        {
+          assertion = lib.hasPrefix "/" cfg.repoDir;
+          message = "mp.cliProxyDashboard.repoDir must be an absolute path.";
+        }
+        {
+          assertion = lib.hasPrefix "/" dataDir && !lib.hasInfix "/nix/store/" dataDir;
+          message = "CLIProxy dashboard DATA_DIR must be an absolute path outside the Nix store.";
+        }
+        {
+          assertion = lib.hasPrefix "/" cfg.secretsFile && !lib.hasInfix "/nix/store/" cfg.secretsFile;
+          message = "mp.cliProxyDashboard.secretsFile must be an absolute path outside the Nix store.";
+        }
+        {
+          assertion = lib.match "[A-Za-z_][A-Za-z0-9_]*" cfg.managementKeyVariable != null;
+          message = "mp.cliProxyDashboard.managementKeyVariable must be a shell variable name.";
+        }
+        {
+          assertion = lib.match "[A-Za-z_][A-Za-z0-9_]*" cfg.listenHostVariable != null;
+          message = "mp.cliProxyDashboard.listenHostVariable must be a shell variable name.";
+        }
+        {
+          assertion = lib.match "[A-Za-z_][A-Za-z0-9_]*" cfg.listenPortVariable != null;
+          message = "mp.cliProxyDashboard.listenPortVariable must be a shell variable name.";
+        }
+      ];
 
-    home.file."Library/LaunchAgents/${label}.plist".source = launchAgentPlist;
+      home.activation = {
+        checkCliProxyDashboardRuntime = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+          if [ ! -f ${lib.escapeShellArg "${cfg.repoDir}/package.json"} ]; then
+            echo "mp.cliProxyDashboard: ${cfg.repoDir}/package.json is missing." >&2
+            echo "  Run scripts/cli-proxy-dashboard-setup. See docs/architecture/runbooks/cli-proxy-api.md." >&2
+            exit 1
+          fi
+          if [ ! -f ${lib.escapeShellArg "${cfg.repoDir}/src/server/index.ts"} ]; then
+            echo "mp.cliProxyDashboard: ${cfg.repoDir}/src/server/index.ts is missing." >&2
+            echo "  The checkout must be on the Bun server code. Update it, then switch again." >&2
+            exit 1
+          fi
+          # Bun ignores a missing --env-file, so without this the dashboard would
+          # start with every feature switch off.
+          if [ ! -f ${lib.escapeShellArg "${cfg.repoDir}/config/production.env"} ]; then
+            echo "mp.cliProxyDashboard: ${cfg.repoDir}/config/production.env is missing." >&2
+            echo "  Run scripts/cli-proxy-dashboard-setup, then switch again." >&2
+            exit 1
+          fi
+          if [ ! -d ${lib.escapeShellArg "${cfg.repoDir}/node_modules"} ]; then
+            echo "mp.cliProxyDashboard: ${cfg.repoDir}/node_modules is missing." >&2
+            echo "  Run scripts/cli-proxy-dashboard-setup, then switch again." >&2
+            exit 1
+          fi
+          ${key.readCommand "_cpd_management_key" cfg.secretsFile}
+          unset _cpd_management_key
+        '';
 
-    home.activation = {
-      checkCliProxyDashboardRuntime = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
-        if [ ! -f ${lib.escapeShellArg "${cfg.repoDir}/package.json"} ]; then
-          echo "mp.cliProxyDashboard: ${cfg.repoDir}/package.json is missing." >&2
-          echo "  Run scripts/cli-proxy-dashboard-setup. See docs/architecture/runbooks/cli-proxy-api.md." >&2
-          exit 1
-        fi
-        if [ ! -f ${lib.escapeShellArg "${cfg.repoDir}/src/server/index.ts"} ]; then
-          echo "mp.cliProxyDashboard: ${cfg.repoDir}/src/server/index.ts is missing." >&2
-          echo "  The checkout must be on the Bun server code. Update it, then switch again." >&2
-          exit 1
-        fi
-        # Bun ignores a missing --env-file, so without this the dashboard would
-        # start with every feature switch off.
-        if [ ! -f ${lib.escapeShellArg "${cfg.repoDir}/config/production.env"} ]; then
-          echo "mp.cliProxyDashboard: ${cfg.repoDir}/config/production.env is missing." >&2
-          echo "  Run scripts/cli-proxy-dashboard-setup, then switch again." >&2
-          exit 1
-        fi
-        if [ ! -d ${lib.escapeShellArg "${cfg.repoDir}/node_modules"} ]; then
-          echo "mp.cliProxyDashboard: ${cfg.repoDir}/node_modules is missing." >&2
-          echo "  Run scripts/cli-proxy-dashboard-setup, then switch again." >&2
-          exit 1
-        fi
-        ${key.readCommand "_cpd_management_key" cfg.secretsFile}
-        unset _cpd_management_key
-      '';
+        createCliProxyDashboardDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          $DRY_RUN_CMD mkdir -p -m 0700 \
+            ${lib.escapeShellArg logDir} \
+            ${lib.escapeShellArg dataDir}
+          # mkdir -p does not tighten a directory that already exists.
+          $DRY_RUN_CMD chmod 0700 ${lib.escapeShellArg dataDir}
+        '';
 
-      createCliProxyDashboardDirs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        $DRY_RUN_CMD mkdir -p -m 0700 \
-          ${lib.escapeShellArg logDir} \
-          ${lib.escapeShellArg dataDir}
-        # mkdir -p does not tighten a directory that already exists.
-        $DRY_RUN_CMD chmod 0700 ${lib.escapeShellArg dataDir}
-      '';
+        # Before any loader, so a failed load cannot leave this plist missing
+        # at the next login. ../launch-agent-file.nix explains.
+        installCliProxyDashboardAgent = lib.hm.dag.entryBetween [ "onFilesChange" ] [ "linkGeneration" ] (
+          launchAgentFile.install {
+            inherit plistPath;
+            plistSource = launchAgentPlist;
+          }
+        );
 
-      loadCliProxyDashboardAgent =
-        lib.hm.dag.entryAfter
-          [
-            "linkGeneration"
-            "createCliProxyDashboardDirs"
-            "setupLaunchAgents"
-            "onFilesChange"
-          ]
-          (
-            loadAgent "cpd" {
-              inherit label plistPath logDir;
-              plistSource = launchAgentPlist;
-            }
-          );
-    };
-  };
+        loadCliProxyDashboardAgent =
+          lib.hm.dag.entryAfter
+            [
+              "installCliProxyDashboardAgent"
+              "createCliProxyDashboardDirs"
+              "setupLaunchAgents"
+              "onFilesChange"
+            ]
+            (
+              loadAgent "cpd" {
+                inherit label plistPath logDir;
+                plistSource = launchAgentPlist;
+              }
+            );
+      };
+    })
+  ];
 }
