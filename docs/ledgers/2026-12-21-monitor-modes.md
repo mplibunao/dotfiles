@@ -17,6 +17,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Decision: the plan's seven work items are grouped into the four items above. Item 3 holds the Nix build and the install on whichever path that build selects. Item 4 holds the CI job, the runbook and the other documents. Source: orchestrator judgment.
 - Decision: item 1 writes the investigation report, which the plan lists with the documents, so that the later items read the measurements from the repository. Item 4 adds the result of the Nix build to it. Source: orchestrator judgment.
 - Decision: the run goes on without me at the monitor. Nobody looks at the monitor's own menu or presses its buttons, so the probes use software read-backs only, and no DDC/CI write is sent, because the plan allowed one write only while I watched. Source: my request on 2026-12-21.
+- Decision: after the probes, I asked for the monitor's button to be replaced from the Mac as well, and allowed a camera view of the monitor from the laptop. That lifted the limit on DDC/CI writes for the search described under item 1. Source: my request on 2026-12-21.
 
 ## 1. Prove each change on the real monitor and record the measurements
 
@@ -28,8 +29,10 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence: the agent reviewed the report against the probe output with a RepoPrompt review until only wording nits remained, and fixed those.
 - Decision: no refactor loop for this item. It adds one report of measurements and no code. Source: orchestrator judgment.
 - Finding: the plan's Background calls mode 149 the fixed twin of mode 152. The probe shows that mode 149 is the Variable mode and mode 152 is the fixed one. The report records what the probe saw.
-- Deferred: the Dual Resolution probes didn't run, because only button 2 on the monitor selects FHD 320Hz. `fps` is parked below.
+- Evidence: the search for a Dual Resolution command found none. AOC's G-Menu 3.34.0 has no such command, and a write to each unidentified item that answers on this monitor changed nothing on the display. Every written value was restored. [The report](../investigations/2026-12-21-monitor-modes.md#the-search-for-a-dual-resolution-command) lists each item.
+- Decision: `fps` ships in the plan's button form, where the command asks for a press of button 2 when the monitor is on the wrong option. Source: my request on 2026-12-21 that `fps` isn't left out, and the search above. This departs from the approved plan, which ships a mode only after its probes pass.
+- Deferred: the probes with the monitor on FHD 320Hz didn't run, because only button 2 selects that option. The path of `fps` that selects 320 Hz is unproven until they do.
 
 ## Parked decisions
 
-- Does `fps` ship, and in which form? The plan decides this from probes with the monitor on its FHD 320Hz option, and only button 2 on the monitor selects that option. Options: I press button 2 twice in a later session so the probes can run, or `fps` is dropped. Recommendation: press button 2 later, because the other three modes do not depend on it. Blocks: the `fps` mode only. AOC's G-Menu 3.34.0 has no command for Dual Resolution, as the investigation report describes, so no known DDC/CI command replaces the button. No guessed write was sent to the monitor while nobody was there to recover it.
+- Does `fps` work on the real monitor? Nobody has seen the mode list that macOS reports on FHD 320Hz, so the path that selects 320 Hz has never run. Options: I press button 2, choose FHD 320Hz and run `monitor fps`, or `fps` is removed. Recommendation: try it once, because the command changes nothing when it finds no 320 Hz mode. Blocks: nothing in `work`, `play`, `watch` or `status`.

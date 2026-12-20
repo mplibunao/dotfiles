@@ -13,7 +13,7 @@ The report records what the `monitor` command can rely on: which calls change HD
 | Order | HDR first, then the refresh mode. In these transitions HDR worked with both refresh modes, an HDR change didn't change the mode number, and the mode list was the same with HDR on and off, so the order didn't change the result. |
 | Read-back time limit and polling interval | The `monitor` program keeps its starting values: 3 seconds and 100 ms, counted from the moment the setter returns. The probe itself polled every 20 ms. In all eight transitions, the window server's last reconfiguration callback for the AOC came before the setter returned, and the first read after the return already showed the new value. The slowest transition took 1,535 ms from the start of the call to that read. |
 | Modes that ship | `work`, `play` and `watch`, because HDR works with the fixed 160 Hz mode and with the Variable mode. |
-| `fps` | `fps` is meant to set HDR off and a fixed 320 Hz. Whether it ships, and whether it needs button 2 or the Mac can switch Dual Resolution itself, isn't decided, because the Dual Resolution probes didn't run. [Not run](#not-run-dual-resolution-and-the-ddcci-switch) says what they need. |
+| `fps` | `fps` is meant to set HDR off and a fixed 320 Hz. The Mac can't switch Dual Resolution: [the search for a command](#the-search-for-a-dual-resolution-command) found none, so `fps` still needs button 2 on the monitor. The probes with the monitor on FHD 320Hz didn't run, so the path that selects 320 Hz is unproven. [Not run](#not-run-dual-resolution-on-fhd-320hz) says what they need. |
 
 ## Probe calls and checks
 
@@ -76,7 +76,7 @@ In every transition:
 
 ## DDC/CI
 
-- This run sent the monitor only reads: Get VCP feature requests and capabilities requests. They went through a copy of the scratch tool `ddctool.m` with its write command removed, and the run sent no write of any kind.
+- The probes in the sections above sent the monitor only reads: Get VCP feature requests and capabilities requests. They went through a copy of the scratch tool `ddctool.m` with its write command removed. The only writes of the day came later, in [the search for a Dual Resolution command](#the-search-for-a-dual-resolution-command).
 - Full scans read standard codes `00` to `FF` and items `00` to `FF` of the AOC pages `F8 E1` and `E2 A0`. The scans at fixed 160 Hz with HDR off and with HDR on differ only in `F8 E1 52`, which changes with HDR, and in the two items read right after it, which have no identified setting. The two scans with HDR on, at fixed 160 Hz and with the Variable mode, differ only in 26 items that didn't answer in the Variable scan. No item that answered in both changed.
 - Many AOC items match no known setting and look unsupported, yet they answer. Their current value doesn't behave like a setting's value. Across one block of these items the value was 3 on 2026-12-20 and 0 on 2026-12-21, while the named settings read the same on both days. The two items read right after `F8 E1 52` showed 4 once `F8 E1 52` changed to 4. Most of them report a maximum in the thousands or tens of thousands, such as 65285, where the named AOC items report maxima from 1 to 20. `F8 E1 5B` and `F8 E1 A3` report 5. A difference in one of these items between two readings is weak evidence, and the maximum alone doesn't single them out.
 - In the checks right after transitions 6 and 7, reads of VCP `10` and `AE` didn't answer within four tries, while `AC` in the same check and `F8 E1 52` right after it did answer. The same reads answered when repeated 6 seconds (after transition 6) and 7 seconds (after transition 7) after the check began. After the other six transitions, these reads answered in the check itself. In the scan with the Variable mode, which tries each item twice, 26 AOC items didn't answer. One of them, `F8 E1 22`, reads 0 of 1 like a real item and answered on three retries. The other 25 report maxima between 1,541 and 64,261.
@@ -91,17 +91,42 @@ Nobody made these looks, because each one needs a person at the monitor:
 - Nobody observed whether the AOC went black during each transition, or for how long. The AOC's reconfiguration callbacks came 9 to 197 ms apart, which doesn't measure how long the screen was dark.
 - Nobody looked at System Settings > Displays. `system_profiler`, AppKit and the second read route replaced that look.
 
-## Not run: Dual Resolution and the DDC/CI switch
+## Not run: Dual Resolution on FHD 320Hz
 
 These Dual Resolution probes didn't run, because each one needs a person at the monitor:
 
 - **FHD 320Hz, switched with button 2:** whether the display returns as `U27G4XM`, its mode list, the mode macOS selects, whether a 1920 × 1080 mode at 320 Hz exists, whether HDR support remains, and selecting the 320 Hz mode.
 - **Back to UHD 160Hz, switched with button 2:** the resolution, scaling, refresh mode and HDR state that macOS restores, and how long the display takes to return.
-- **Whether the Mac can switch Dual Resolution:** read scans on both options compared item by item and, if exactly one item differs, one supervised write.
+- **A comparison of read scans on both options:** it would show whether an item that doesn't answer on UHD 160Hz reflects the option.
 
-They need a person to press button 2 twice, to FHD 320Hz and back, while the probe reads, and a person watching the monitor for the write. Until they run, `fps` isn't proven, its form isn't chosen, and no probe has written to the monitor. The full read scans on UHD 160Hz from this run are the baseline for that comparison.
+They need a person to press button 2 twice, to FHD 320Hz and back, while the probe reads. Until they run, nobody has seen the mode list that macOS reports on FHD 320Hz, and the path of `fps` that selects 320 Hz is unproven. The full read scans on UHD 160Hz from this run are the baseline for the comparison.
 
-One option is ruled out without the button. AOC's own Windows program, G-Menu 3.34.0, lists the U27G4XM as supported and has no command for Dual Resolution. Its installer came from AOC's site and was unpacked and decompiled, never run. The program sends only the items in its fixed tables for the pages `F8 E1` and `E2 A0`, and none of them is Dual Resolution. Its own "Resolution" control asks Windows to change the display mode and sends nothing over DDC/CI. The same tables give no name to the items that answer on this monitor and match no known setting. This doesn't prove that the monitor refuses such a write. It shows that AOC's software has no command to copy, so the item-by-item comparison above is the only way left to find one.
+## The search for a Dual Resolution command
+
+After the probes, I looked for a way to switch Dual Resolution from the Mac, so that `fps` wouldn't need the monitor's button. I found none.
+
+**AOC's own program has no such command.** G-Menu 3.34.0, AOC's Windows program, lists the U27G4XM as supported. Its installer came from AOC's site and was unpacked and decompiled, never run. The program sends only the items in its fixed tables for the pages `F8 E1` and `E2 A0`, and none of them is Dual Resolution. Its own "Resolution" control asks Windows to change the display mode and doesn't send anything over DDC/CI.
+
+**No item that answers on UHD 160Hz switches it.** With MonitorControl closed, I wrote one other value to each item that answers a read and that no table identifies as an unrelated setting. I then read the item and the display for up to 6 seconds, and wrote the old value back. Two writes to known settings came first, to show that both write formats work on this monitor: speaker volume (VCP `62`) from 50 to 49 and back, and Game Color (`F8 E1 57`) from 10 to 11 and back. Both took effect and both were restored.
+
+| Item | Read before | Written | Result |
+|---|---|---|---|
+| VCP `B4` | 1 of 2 | 0, then 2 | Still read 1. The item is read-only. |
+| VCP `68` | 0 of 5 | 1 | Read 1. Display unchanged. Restored to 0. |
+| VCP `E9`, `DA` | 0 of 2 | 2 for `E9`, 1 for `DA` | Still read 0. |
+| VCP `A8` | 0 of 3 | 1 | Still read 0. |
+| `E2 A0 47` | 0 of 1 | 1 | Read 1. Display unchanged. Restored to 0. |
+| `F8 E1 20` | 0 of 11 | 1 | Still read 0. |
+| `F8 E1 21` to `F8 E1 2F` | 0 of 1 each | 1 each | Still read 0, all fifteen. |
+| `F8 E1 56` | 0 of 1 | 1 | Read 1. Display unchanged. Restored to 0. AOC's table names this item USB charging. |
+
+After every write the AOC was still display ID 2 and online, on mode 152 with 425 modes in its list and HDR off. At the end, Brightness read 100, speaker volume 50 and VCP `B4` 1 of 2, and a camera view of the monitor showed the normal desktop. MonitorControl was opened again.
+
+Two items weren't written because they aren't settings: `F8 E1 A3` and `E2 A0 F8` return the values of whichever item was read before them.
+
+VCP `B4` reads 1 of 2 on UHD 160Hz. Three values would fit the three Dual Resolution options, so the item may report the option. A read on another option would show that.
+
+This doesn't prove that the monitor has no such command. An item that answers only on another option, or a command outside these codes and pages, isn't ruled out. It does mean that the `monitor` program has no command to send, so it doesn't use DDC/CI at all.
 
 ## Mode list on UHD 160Hz
 
