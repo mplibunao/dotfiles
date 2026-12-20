@@ -7,7 +7,7 @@ After the upgrade to macOS 27.3 (build 26C62) and a reboot on 2026-12-20, `com.m
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
 | 1. Install the three plists as regular files that wait for `/nix/store` | done | pair · Orchestrate 1/2: LaunchAgent plists as guarded regular files | `Install the CLIProxyAPI, dashboard, and Executor LaunchAgents as regular files` |
-| 2. Update the docs that describe the mechanism | pending | | |
+| 2. Update the docs that describe the mechanism | done | engineer · Orchestrate 2/2: Docs for regular-file LaunchAgents | `Document how the LaunchAgent plists are installed` |
 
 ## 1. Install the three plists as regular files that wait for `/nix/store`
 
@@ -26,3 +26,13 @@ After the upgrade to macOS 27.3 (build 26C62) and a reboot on 2026-12-20, `com.m
 - Evidence: in the pinned Home Manager, `checkLinkTargets` checks only files the new generation installs, and `linkGeneration` removes the previous generation's links before the install entries run, so the first switch from the symlinks has no file in the way. `setupLaunchAgents` handles only agents declared through `launchd.agents`.
 - Evidence (2026-12-21): `tests/launch-agent-reload-test.sh` and the three other `tests/cli-proxy-*-test.sh` scripts pass. `scripts/nix-verify --host m5-mbp --to 3` passes, and its dry run removes the three old links, installs the three copies, reloads each proxy once, and only prints restart commands for Executor. `nix store diff-closures /run/current-system ./result` prints nothing. `plutil -lint` accepts the three generated plists, which differ from the live ones only in `ProgramArguments`.
 - Deferred: after a rollback to a generation from before this change, Home Manager moves the regular plists to `<label>.plist.backup`, and a second rollback fails until those backups are removed. Not tested: whether launchd loads a `.plist.backup` file at login.
+- Evidence (2026-12-21, live switch from this branch on `m5-mbp`): the switch succeeded. The three plists in `~/Library/LaunchAgents` are regular `0444` files that pass `plutil -lint` and run their programs behind `/bin/wait4path /nix/store`. Both proxies were reloaded once and run from the new definition. Executor kept the process it had before the switch, and the switch printed the `bootout` and `bootstrap` commands for it. The `live-doctor.sh` script from the `verify-cli-proxy` skill in the `cli-proxy-dashboard` repository passed every check, and Executor answered on port 4788.
+- Deferred: a reboot is the only proof that the three agents load at login, and none has happened since the switch. After the next one, run the check in `docs/architecture/troubleshooting.md` under "A LaunchAgent is missing after a reboot" before bootstrapping anything by hand.
+- Deferred: Executor still runs the definition launchd loaded before the switch. launchd reads the new plist at the next login, or when the printed commands are run.
+
+## 2. Update the docs that describe the mechanism
+
+- Decision: `docs/architecture/dotfiles-mapping.md` owns the description of how the plists are installed. The CLIProxyAPI runbook and the troubleshooting doc link to it. Source: orchestrator judgment.
+- Decision: no ADR. The change is reversible and keeps the decisions in ADR-019 and ADR-026. Source: approved plan, checked against the rule in `docs/architecture/docs-and-records.md`.
+- Evidence: a review checked each statement against the modules and ended with nits, and a second agent's pass over the three docs and this ledger found nothing.
+- Deferred: the Executor runbook in the private claude-toolkit repository, `mcp-configs/executor-gateway.md`, still names the program as the profile's `executor` without the `/bin/sh` wrapper, and tells the reader to boot the job out by hand before disabling the module, which a switch now does.
