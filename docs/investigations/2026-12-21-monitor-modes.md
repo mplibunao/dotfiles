@@ -1,6 +1,6 @@
 # Investigation: monitor modes on the AOC U27G4XM
 
-Evidence from 2026-12-21, on host `m5-mbp`: a MacBook Pro with the Apple M5 chip on macOS 27.3 (build 26C62), with the AOC U27G4XM connected over DisplayPort, which the monitor reports as its input. macOS offered 3840 × 2160 at up to 160 Hz, which fits the monitor's Dual Resolution option UHD 160Hz. MonitorControl 4.4.0 was running. Nobody was at the monitor. The checks in this report are software readings, except for one camera view of the screen, described under [The screen during a change](#the-screen-during-a-change). [Not checked](#not-checked) lists the checks that need a person.
+Evidence from 2026-12-21, on host `m5-mbp`: a MacBook Pro with the Apple M5 chip on macOS 27.3 (build 26C62), with the AOC U27G4XM connected over DisplayPort, which the monitor reports as its input. macOS offered 3840 × 2160 at up to 160 Hz, which fits the monitor's Dual Resolution option UHD 160Hz. MonitorControl 4.4.0 was running. During the night's probes, nobody was at the monitor. In the morning, I switched the monitor to FHD 320Hz and back with its button while a probe read, as [Dual Resolution on FHD 320Hz](#dual-resolution-on-fhd-320hz) describes. The checks in this report are software readings, except for one camera view of the screen, described under [The screen during a change](#the-screen-during-a-change). [Not checked](#not-checked) lists the checks that need a person.
 
 The report records what the `monitor` command can rely on: which calls change HDR and the refresh mode, how long each change takes, and the mode list that macOS reports. HDR (high dynamic range) is an output mode that macOS turns on or off for each display. The refresh mode is either a fixed rate or Variable, where the rate follows the content between a minimum and a maximum. Dual Resolution is a setting inside the monitor, with three options in AOC's manual: UHD 120Hz, UHD 160Hz and FHD 320Hz. DDC/CI is the channel over the display cable through which a computer reads and writes settings inside the monitor. A VCP code is the number of a standard monitor setting on that channel, such as `10` for Brightness, and AOC's own settings use a three-byte address such as `F8 E1 52`. SkyLight and MonitorPanel are private macOS frameworks, and CoreGraphics is the public macOS display API.
 
@@ -12,8 +12,8 @@ The report records what the `monitor` command can rely on: which calls change HD
 | Refresh mode route | The public `CGConfigureDisplayWithDisplayMode` between `CGBeginDisplayConfiguration` and `CGCompleteDisplayConfiguration(.permanently)`, with the mode found by MonitorPanel's `modeNumber`. It selected the Variable mode and the fixed 160 Hz mode, with HDR on and with HDR off. The probe didn't call the private `CGSConfigureDisplayMode`, because the public call passed. |
 | Order | HDR first, then the refresh mode. In these transitions HDR worked with both refresh modes, an HDR change didn't change the mode number, and the mode list was the same with HDR on and off, so the order didn't change the result. |
 | Read-back time limit and polling interval | The `monitor` program keeps its starting values: 3 seconds and 100 ms, counted from the moment the setter returns. The probe itself polled every 20 ms. In all eight transitions, the window server's last reconfiguration callback for the AOC came before the setter returned, and the first read after the return already showed the new value. The slowest transition took 1,535 ms from the start of the call to that read. |
-| Modes that ship | `work`, `play` and `watch`, because HDR works with the fixed 160 Hz mode and with the Variable mode. |
-| `fps` | `fps` is meant to set HDR off and a fixed 320 Hz. The Mac can't switch Dual Resolution: [the search for a command](#the-search-for-a-dual-resolution-command) found none, so `fps` still needs button 2 on the monitor. The probes with the monitor on FHD 320Hz didn't run, so the path that selects 320 Hz is unproven. [Not run](#not-run-dual-resolution-on-fhd-320hz) says what they need. |
+| Modes that ship | All four: `work`, `play` and `watch`, because HDR works with the fixed 160 Hz mode and with the Variable mode, and `fps`, because it passed on FHD 320Hz. |
+| `fps` | `fps` sets HDR off and a fixed 320 Hz at 1920 × 1080 at 1x. The Mac can't switch Dual Resolution: [the search for a command](#the-search-for-a-dual-resolution-command) found none, so `fps` needs button 2 on the monitor. On FHD 320Hz, macOS selected that mode with HDR off by itself, and `monitor fps` confirmed it and changed nothing. From HDR on at a fixed 240 Hz, `monitor fps` turned HDR off and selected the 320 Hz mode. [Dual Resolution on FHD 320Hz](#dual-resolution-on-fhd-320hz) has the probes. |
 
 ## Probe calls and checks
 
@@ -98,17 +98,33 @@ Nobody made these looks, because each one needs a person at the monitor:
 - **The monitor's HDR indication** (the HDR line of the Information page): not checked: needs a person at the monitor. The software readings above (AOC item `F8 E1 52` and AppKit's EDR value) agree with the requested HDR state.
 - **The monitor's signal information** (the Resolution and Sync lines of the Information page): not checked: needs a person at the monitor. VCP `AE` and `AC` give the signal's frequencies but don't show Adaptive-Sync.
 - **Local Dimming** (Picture menu): not checked: needs a person at the monitor. Scans on 2026-12-20, taken with Local Dimming on Medium and then on Strong, read the same, so no DDC/CI item is known to reflect it.
-- Nobody looked at System Settings > Displays. `system_profiler`, AppKit and the second read route replaced that look.
+- During the night's probes, nobody looked at System Settings > Displays. `system_profiler`, AppKit and the second read route replaced that look.
 
-## Not run: Dual Resolution on FHD 320Hz
+## Dual Resolution on FHD 320Hz
 
-These Dual Resolution probes didn't run, because each one needs a person at the monitor:
+In the morning, I pressed button 2 to switch the monitor to FHD 320Hz, and later pressed it again to switch back to UHD 160Hz. A probe read the display on each option, and the `monitor` command ran on both. Over DDC/CI the probe sent only reads.
 
-- **FHD 320Hz, switched with button 2:** whether the display returns as `U27G4XM`, its mode list, the mode macOS selects, whether a 1920 × 1080 mode at 320 Hz exists, whether HDR support remains, and selecting the 320 Hz mode.
-- **Back to UHD 160Hz, switched with button 2:** the resolution, scaling, refresh mode and HDR state that macOS restores, and how long the display takes to return.
-- **A comparison of read scans on both options:** it would show whether an item that doesn't answer on UHD 160Hz reflects the option.
+With the monitor on FHD 320Hz:
 
-They need a person to press button 2 twice, to FHD 320Hz and back, while the probe reads. Until they run, nobody has seen the mode list that macOS reports on FHD 320Hz, and the path of `fps` that selects 320 Hz is unproven. The full read scans on UHD 160Hz from this run are the baseline for the comparison.
+- **The display.** It kept the name `U27G4XM` and CoreGraphics display ID 2. The vendor, model and serial numbers that CoreGraphics reports were the same as on UHD 160Hz.
+- **The mode macOS selected.** macOS selected mode 95 by itself: 1920 × 1080 at 1x, which isn't HiDPI, at a fixed 320 Hz, with HDR off. Mode 95 is the display's default mode on this option.
+- **HDR support.** HDR stayed supported: `SLSDisplaySupportsHDRMode` 1 and `hasHDRModes` 1.
+- **The mode list.** MonitorPanel listed 247 mode numbers and CoreGraphics 183. At 1920 × 1080 at 1x the list has fixed 320 Hz mode 95, Variable mode 94 with a highest rate of 320 Hz, and the fixed modes 96 at 240 Hz, 97 at 120 Hz, 98 at 60 Hz and 99 at 50 Hz. [Mode list on FHD 320Hz](#mode-list-on-fhd-320hz) has the whole list.
+- **`status` and `fps` on the mode macOS selected.** `monitor status` printed `fixed 320 Hz, mode number 95` and `mode: fps`. `monitor fps` printed that HDR and the refresh mode were already right, changed nothing, and exited with 0.
+- **`fps` from another state.** The probe then turned HDR on and selected mode 96, a fixed 240 Hz. `monitor status` reported HDR on, fixed 240 Hz and mode `none`. `monitor fps` turned HDR off, selected mode 95, and exited with 0. A read in a new process agreed, and the monitor's frequency reading, VCP `AE`, was 317.93 Hz.
+- **`work` on FHD 320Hz.** `monitor work` changed nothing, said to choose UHD 160Hz with button 2, and exited with 1.
+- **The main display.** On this first switch to FHD 320Hz, macOS made the laptop's screen the main display and the AOC an extended display. AeroSpace assigns workspace 1 to the main monitor, in the `[workspace-to-monitor-force-assignment]` table of [`modules/aerospace/aerospace.toml`](../../modules/aerospace/aerospace.toml), so the windows moved to the laptop's screen. While the monitor was on FHD 320Hz, I set "Use as" to "Main display" for the AOC in System Settings > Displays. After that, the window server's saved display arrangements included one with the AOC at 1920 × 1080 and 320 Hz at origin (0, 0), which is the main display's position.
+- **DDC/CI.** The probe ran the same full read scans as in the night, of the standard codes and of the AOC pages `F8 E1` and `E2 A0`, and compared them with the night's scans on UHD 160Hz. The standard codes differ only in `AE`, which read 161.14 Hz on UHD 160Hz and 317.93 Hz on FHD 320Hz, and in `C0`, the usage time. The AOC pages read the same, item for item. VCP `B4` read 1 of 2 on both options. No item that these scans read reflects Dual Resolution, so the Mac has no known way to read the option. [The search for a command](#the-search-for-a-dual-resolution-command) found no way to switch it either.
+
+After the switch back to UHD 160Hz:
+
+- macOS selected mode 152 again by itself: looks like 1920 × 1080, 3840 × 2160 pixels, fixed 160 Hz, with HDR off. That's the resolution and scaling from before the switch to FHD 320Hz. `monitor work` had nothing to change.
+- The AOC was the main display again, all windows were on it, and Brightness read 100.
+
+Not measured:
+
+- How long the display took to come back after each press of button 2.
+- `fps` after a second switch to FHD 320Hz, and whether macOS then applies the saved arrangement that makes the AOC the main display.
 
 ## The search for a Dual Resolution command
 
@@ -133,9 +149,9 @@ After every write the AOC was still display ID 2 and online, on mode 152 with 42
 
 Two items weren't written because they aren't settings: `F8 E1 A3` and `E2 A0 F8` return the values of whichever item was read before them.
 
-VCP `B4` reads 1 of 2 on UHD 160Hz. Three values would fit the three Dual Resolution options, so the item may report the option. A read on another option would show that.
+VCP `B4` read 1 of 2 on UHD 160Hz, and again on FHD 320Hz in [the morning's scans](#dual-resolution-on-fhd-320hz), so it doesn't report the option.
 
-This doesn't prove that the monitor has no such command. An item that answers only on another option, or a command outside these codes and pages, isn't ruled out. It does mean that the `monitor` program has no command to send, so it doesn't use DDC/CI at all.
+This doesn't prove that the monitor has no such command. The morning's scans on FHD 320Hz found no item that answers only there. An item that answers only on UHD 120Hz, or a command outside these codes and pages, isn't ruled out. It does mean that the `monitor` program has no command to send, so it doesn't use DDC/CI at all.
 
 ## The Nix build on macOS 27.3
 
@@ -224,4 +240,61 @@ The full list follows. Each line gives the logical size, the pixel size, and the
 3360x1890  6720x3780  250:160 252:160V 254:144 257:120 259:100 260:75 262:60 265:30
 3840x2160  3840x2160  266:160 267:160V 268:144 269:120 270:100 271:75 272:60 273:30
 3840x2160  7680x4320  314:160Vm 315:160m 316:144m 317:144Vm 318:120m 319:120Vm 320:100m 321:75Vm 322:75m 323:72m 324:70m 325:60m 326:60Vm 327:56m 328:50m 329:30m
+```
+
+## Mode list on FHD 320Hz
+
+The probe read this list once in the morning, with HDR off, on the mode that macOS had selected. These are the facts the choice of a mode depends on:
+
+- CoreGraphics lists 183 mode numbers and MonitorPanel lists 247. Of the 247, 94 are usable for the desktop and visible to the user, 89 appear in both lists but aren't usable or visible, and 64 appear only in MonitorPanel. MonitorPanel marks 8 of those 64 visible: modes 88 to 93 at 1600 × 1200 at 1x, and modes 100 and 101 at 2560 × 1440 at 1x.
+- Every rate is one of the whole numbers 50, 56, 60, 67, 70, 72, 75, 100, 120, 240 and 320 Hz.
+- 49 modes are Variable, 36 of them listed by CoreGraphics. Each Variable mode has `minRefreshRate` 48, and each fixed mode has `minRefreshRate` equal to its rate.
+- The `ioFlags` don't mark Variable modes on this option either. Mode 94, which is Variable, has `0x2000003`, the same as the fixed modes 96 to 99 in its geometry. Mode 95, the default mode, has `0x2000007`.
+- The list has 16 usable geometries:
+  - 13 have exactly one fixed 320 Hz mode and exactly one Variable 320 Hz mode.
+  - 3 have no usable 320 Hz mode: 832 × 624 at 1x, 1280 × 720 at 2560 × 1440 pixels, whose 320 Hz modes 108 and 109 appear only in MonitorPanel, and 1280 × 1024 at 1x.
+  - 3 have a second Variable mode with a lower maximum rate: 800 × 600 at 1x (1 and 8), 1024 × 768 at 1x (43 and 46), and 1280 × 720 at 1x (53 and 58).
+- 1920 × 1080 at 1x has one fixed 320 Hz mode, 95, which `fps` selects. The geometry I use on UHD 160Hz, 1920 × 1080 at 3840 × 2160 pixels, appears only in MonitorPanel on this option, so the public route can't select it.
+
+The full list follows, in the same form and with the same letters as [the list on UHD 160Hz](#mode-list-on-uhd-160hz). An `m` mode on UHD 160Hz is never visible, but here MonitorPanel marks the `m` modes 88 to 93, 100 and 101 visible.
+
+```text
+400x300    800x600    158:320Vx 159:320x 160:240x 161:120x 162:120Vx 163:120x 164:100x 165:75x 166:72x 167:60x 168:60x 169:56x 170:50x
+416x312    832x624    171:75x 172:75Vx
+512x384    1024x768   173:320Vx 174:320x 175:240x 176:120x 177:120Vx 178:120x 179:100x 180:75x 181:70x 182:60x 183:60x 184:50x
+640x360    1280x720   185:320x 186:320Vx 187:240x 188:120x 189:60Vx 190:60x 191:60x 192:50x 193:50x
+640x480    640x480    200:320x 201:320Vx 202:240x 203:120x 204:120Vx 205:120x 206:100x 207:75x 208:72x 209:67x 210:60x 211:60x 212:50x
+640x480    1280x960   194:320Vx 195:320x 196:240x 197:120x 198:60x 199:50x
+640x512    1280x1024  213:75Vx 214:75x 215:60x
+672x378    1344x756   216:320Vx 217:320x 218:240x 219:120x 220:60x 221:50x
+672x504    1344x1008  222:320x 223:320Vx 224:240x 225:120x 226:60x 227:50x
+720x400    720x400    228:70x 229:70Vx
+720x480    720x480    230:60Vx 231:60x
+720x576    720x576    232:50x 233:50Vx
+800x450    1600x900   234:320x 235:320Vx 236:240x 237:120x 238:60x 239:50x
+800x600    800x600    1:320V 2:320 5:240 7:120 8:120V 9:100 10:75 11:72 13:60 14:56 16:50 240:120x 241:60x
+800x600    1600x1200  0:320V 3:320 4:240 6:120 12:60 15:50
+832x624    832x624    17:75 18:75V
+960x540    960x540    19:320 22:320V 24:240 26:120 28:60 30:50
+960x540    1920x1080  20:320V 21:320 23:240 25:120 27:60 29:50
+1024x576   1024x576   33:320 34:320V 36:240 38:120 40:60 42:50
+1024x576   2048x1152  31:320 32:320V 35:240 37:120 39:60 41:50
+1024x768   1024x768   43:320V 44:320 45:240 46:120V 47:120 48:100 49:75 50:70 51:60 52:50 242:120x 243:60x
+1024x768   2048x1536  102:320m 103:320Vm 104:240m 105:120m 106:60m 107:50m
+1280x720   1280x720   53:320V 54:320 55:240 56:120 58:60V 59:60 60:50 245:60x 246:50x
+1280x720   2560x1440  57:120V 108:320m 109:320Vm 110:240m 111:120m 112:60m 113:50m 244:120x
+1280x960   1280x960   61:320V 62:320 63:240 64:120 65:60 66:50
+1280x960   2560x1920  114:320m 115:320Vm 116:240m 117:120m 118:60m 119:50m
+1280x1024  1280x1024  67:75 68:75V 69:60
+1344x756   1344x756   70:320 71:320V 72:240 73:120 74:60 75:50
+1344x756   2688x1512  120:320m 121:320Vm 122:240m 123:120m 124:60m 125:50m
+1344x1008  1344x1008  76:320V 77:320 78:240 79:120 80:60 81:50
+1344x1008  2688x2016  126:320m 127:320Vm 128:240m 129:120m 130:60m 131:50m
+1600x900   1600x900   82:320V 83:320 84:240 85:120 86:60 87:50
+1600x900   3200x1800  132:320Vm 133:320m 134:240m 135:120m 136:60m 137:50m
+1600x1200  1600x1200  88:320Vm 89:320m 90:240m 91:120m 92:60m 93:50m
+1600x1200  3200x2400  138:320m 139:320Vm 140:240m 141:120m 142:60m 143:50m
+1920x1080  1920x1080  94:320V 95:320 96:240 97:120 98:60 99:50
+1920x1080  3840x2160  144:320Vm 145:320m 146:240m 147:120Vm 148:120m 149:100m 150:75m 151:75Vm 152:72m 153:70m 154:60m 155:60Vm 156:56m 157:50m
+2560x1440  2560x1440  100:120m 101:120Vm
 ```

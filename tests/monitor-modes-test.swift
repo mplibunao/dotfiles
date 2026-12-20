@@ -75,12 +75,49 @@ let uhd160ModeList = """
 3840x2160  7680x4320  314:160Vm 315:160m 316:144m 317:144Vm 318:120m 319:120Vm 320:100m 321:75Vm 322:75m 323:72m 324:70m 325:60m 326:60Vm 327:56m 328:50m 329:30m
 """
 
-// No mode list has been recorded with the monitor on FHD 320Hz, so this list
-// is made up, in the same format.
+// The same monitor's mode list on its FHD 320Hz option, copied from the same
+// report and in the same format. Its traps for fps: at 1920 x 1080 1x,
+// Variable mode 94 also reports 320 Hz and comes before fixed mode 95, and
+// fixed 320 Hz mode 21 has the same 1920 x 1080 pixels at 960 x 540 HiDPI.
 let fhd320ModeList = """
-1920x1080  1920x1080  500:320 501:320V 502:240 503:144 504:120 505:60
-960x540    1920x1080  510:320 511:320V 512:120
-1280x720   1280x720   520:320 521:320V 522:60
+400x300    800x600    158:320Vx 159:320x 160:240x 161:120x 162:120Vx 163:120x 164:100x 165:75x 166:72x 167:60x 168:60x 169:56x 170:50x
+416x312    832x624    171:75x 172:75Vx
+512x384    1024x768   173:320Vx 174:320x 175:240x 176:120x 177:120Vx 178:120x 179:100x 180:75x 181:70x 182:60x 183:60x 184:50x
+640x360    1280x720   185:320x 186:320Vx 187:240x 188:120x 189:60Vx 190:60x 191:60x 192:50x 193:50x
+640x480    640x480    200:320x 201:320Vx 202:240x 203:120x 204:120Vx 205:120x 206:100x 207:75x 208:72x 209:67x 210:60x 211:60x 212:50x
+640x480    1280x960   194:320Vx 195:320x 196:240x 197:120x 198:60x 199:50x
+640x512    1280x1024  213:75Vx 214:75x 215:60x
+672x378    1344x756   216:320Vx 217:320x 218:240x 219:120x 220:60x 221:50x
+672x504    1344x1008  222:320x 223:320Vx 224:240x 225:120x 226:60x 227:50x
+720x400    720x400    228:70x 229:70Vx
+720x480    720x480    230:60Vx 231:60x
+720x576    720x576    232:50x 233:50Vx
+800x450    1600x900   234:320x 235:320Vx 236:240x 237:120x 238:60x 239:50x
+800x600    800x600    1:320V 2:320 5:240 7:120 8:120V 9:100 10:75 11:72 13:60 14:56 16:50 240:120x 241:60x
+800x600    1600x1200  0:320V 3:320 4:240 6:120 12:60 15:50
+832x624    832x624    17:75 18:75V
+960x540    960x540    19:320 22:320V 24:240 26:120 28:60 30:50
+960x540    1920x1080  20:320V 21:320 23:240 25:120 27:60 29:50
+1024x576   1024x576   33:320 34:320V 36:240 38:120 40:60 42:50
+1024x576   2048x1152  31:320 32:320V 35:240 37:120 39:60 41:50
+1024x768   1024x768   43:320V 44:320 45:240 46:120V 47:120 48:100 49:75 50:70 51:60 52:50 242:120x 243:60x
+1024x768   2048x1536  102:320m 103:320Vm 104:240m 105:120m 106:60m 107:50m
+1280x720   1280x720   53:320V 54:320 55:240 56:120 58:60V 59:60 60:50 245:60x 246:50x
+1280x720   2560x1440  57:120V 108:320m 109:320Vm 110:240m 111:120m 112:60m 113:50m 244:120x
+1280x960   1280x960   61:320V 62:320 63:240 64:120 65:60 66:50
+1280x960   2560x1920  114:320m 115:320Vm 116:240m 117:120m 118:60m 119:50m
+1280x1024  1280x1024  67:75 68:75V 69:60
+1344x756   1344x756   70:320 71:320V 72:240 73:120 74:60 75:50
+1344x756   2688x1512  120:320m 121:320Vm 122:240m 123:120m 124:60m 125:50m
+1344x1008  1344x1008  76:320V 77:320 78:240 79:120 80:60 81:50
+1344x1008  2688x2016  126:320m 127:320Vm 128:240m 129:120m 130:60m 131:50m
+1600x900   1600x900   82:320V 83:320 84:240 85:120 86:60 87:50
+1600x900   3200x1800  132:320Vm 133:320m 134:240m 135:120m 136:60m 137:50m
+1600x1200  1600x1200  88:320Vm 89:320m 90:240m 91:120m 92:60m 93:50m
+1600x1200  3200x2400  138:320m 139:320Vm 140:240m 141:120m 142:60m 143:50m
+1920x1080  1920x1080  94:320V 95:320 96:240 97:120 98:60 99:50
+1920x1080  3840x2160  144:320Vm 145:320m 146:240m 147:120Vm 148:120m 149:100m 150:75m 151:75Vm 152:72m 153:70m 154:60m 155:60Vm 156:56m 157:50m
+2560x1440  2560x1440  100:120m 101:120Vm
 """
 
 func parseModeList(_ text: String) -> [DisplayMode] {
@@ -203,15 +240,15 @@ struct MonitorModesTest {
 
     // fps: fixed 320 Hz at 1920 x 1080 with 1920 x 1080 pixels.
     expect(
-      "fps selects fixed 320 Hz mode 500, not Variable mode 501, which also reports 320 Hz",
-      .fps, current: 503, in: fhd320, change(500, in: fhd320))
+      "fps selects fixed 320 Hz mode 95, not Variable mode 94, which also reports 320 Hz",
+      .fps, current: 96, in: fhd320, change(95, in: fhd320))
     expect(
-      "fps selects mode 500 at 1920 x 1080 1x from fixed 320 Hz mode 510 at another scaling",
-      .fps, current: 510, in: fhd320, change(500, in: fhd320))
-    expect("fps keeps mode 500", .fps, current: 500, in: fhd320, .success(.keep))
+      "fps selects mode 95 at 1920 x 1080 1x from fixed 320 Hz mode 21 at another scaling",
+      .fps, current: 21, in: fhd320, change(95, in: fhd320))
+    expect("fps keeps mode 95", .fps, current: 95, in: fhd320, .success(.keep))
     expect(
       "fps finds no mode when 1920 x 1080 1x lacks its fixed 320 Hz mode",
-      .fps, current: 503, in: fhd320.filter { $0.number != 500 }, .failure(.noCandidate))
+      .fps, current: 96, in: fhd320.filter { $0.number != 95 }, .failure(.noCandidate))
 
     // The Dual Resolution option comes from the list: a 320 Hz mode means FHD 320Hz.
     expect(
@@ -219,7 +256,7 @@ struct MonitorModesTest {
       .fps, current: 152, in: uhd160, .failure(.wrongOption(needed: .fhd320)))
     expect(
       "work on the FHD 320Hz list asks for UHD 160Hz",
-      .work, current: 500, in: fhd320, .failure(.wrongOption(needed: .uhd160)))
+      .work, current: 95, in: fhd320, .failure(.wrongOption(needed: .uhd160)))
 
     // status names a mode only when HDR, the refresh mode and, for fps, the
     // geometry all match it.
@@ -228,8 +265,8 @@ struct MonitorModesTest {
     expectName("HDR on with fixed 160 Hz is watch", hdr: true, mode: 152, in: uhd160, .watch)
     expectName("HDR off with Variable 160 Hz is no mode", hdr: false, mode: 149, in: uhd160, nil)
     expectName("HDR off with fixed 144 Hz is no mode", hdr: false, mode: 154, in: uhd160, nil)
-    expectName("HDR off with fixed 320 Hz at 1920 x 1080 1x is fps", hdr: false, mode: 500, in: fhd320, .fps)
-    expectName("fixed 320 Hz at 960 x 540 HiDPI is no mode", hdr: false, mode: 510, in: fhd320, nil)
+    expectName("HDR off with fixed 320 Hz at 1920 x 1080 1x is fps", hdr: false, mode: 95, in: fhd320, .fps)
+    expectName("fixed 320 Hz at 960 x 540 HiDPI is no mode", hdr: false, mode: 21, in: fhd320, nil)
 
     print("\(cases) cases, \(failures) failed")
     exit(failures == 0 ? 0 : 1)

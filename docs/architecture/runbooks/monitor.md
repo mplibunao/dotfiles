@@ -62,14 +62,21 @@ To recover:
 
 Dual Resolution is a setting inside the monitor that trades resolution for speed. AOC's manual gives it three options: UHD 120Hz, UHD 160Hz, and FHD 320Hz. UHD 160Hz gives 3840 × 2160 at up to 160 Hz, and FHD 320Hz gives 1920 × 1080 at 320 Hz. Button 2 on the monitor switches the option, and the monitor's Game Setting menu has the same setting. The Mac can't switch it: [the search for a command](../../investigations/2026-12-21-monitor-modes.md#the-search-for-a-dual-resolution-command) found none. `work`, `play` and `watch` need UHD 160Hz and `fps` needs FHD 320Hz, so a change between the two groups takes a press of button 2.
 
-The command doesn't read the option from the monitor. It infers the option from the mode list that macOS reports: a 320 Hz mode in the list means FHD 320Hz, and no 320 Hz mode means a UHD option. When the list read at the start shows the monitor on the wrong option, a mode exits with 1 before its first change and says which option to choose with button 2. Choose that option and run the same mode again.
+The command doesn't read the option from the monitor. It infers the option from the mode list that macOS reports: a 320 Hz mode in the list means FHD 320Hz, and no 320 Hz mode means a UHD option. The lists recorded on [UHD 160Hz](../../investigations/2026-12-21-monitor-modes.md#mode-list-on-uhd-160hz) and [FHD 320Hz](../../investigations/2026-12-21-monitor-modes.md#mode-list-on-fhd-320hz) fit that rule. No list has been recorded on UHD 120Hz. When the list read at the start shows the monitor on the wrong option, a mode exits with 1 before its first change and says which option to choose with button 2. Choose that option and run the same mode again.
 
-`fps` is unproven. Nobody has seen the mode list that macOS reports on FHD 320Hz, so the part of `fps` that selects 320 Hz has never run on the monitor, and the rule that tells the options apart is a guess. The rule is the function `isOnFHD320Hz` in [`packages/monitor/modes.swift`](../../../packages/monitor/modes.swift). The first time:
+To switch to `fps`:
 
 1. Press button 2 and choose FHD 320Hz.
-2. Run `monitor fps`.
-3. If it fails, keep its error, run `monitor status`, and note what it prints. A message that the monitor isn't on FHD 320Hz, right after you chose it, means that the guess is wrong or that macOS offers no 320 Hz mode.
-4. Choose UHD 160Hz with button 2 and run `monitor status`. The modes keep the resolution that macOS restores. If it differs from the one before `fps`, which for me is `looks like 1920 x 1080, 3840 x 2160 pixels`, choose that resolution again in System Settings > Displays before you run a mode.
+2. If the windows move to the laptop's screen, open System Settings > Displays while the monitor is still on FHD 320Hz, select the AOC, and set "Use as" to "Main display".
+3. Run `monitor fps`. It confirms HDR off and the fixed 320 Hz mode at 1920 × 1080 at 1x, and it changes only what differs.
+
+To switch back:
+
+1. Press button 2 and choose UHD 160Hz.
+2. Run `monitor status`. The modes keep the resolution that macOS reports, so if it differs from the one before the switch, choose the earlier one again in System Settings > Displays.
+3. Run `monitor work` or the mode you want.
+
+On my first switch each way, macOS selected the right resolution, refresh mode and HDR state by itself, so `fps` and `work` had nothing to change. That first switch to FHD 320Hz also made the laptop's screen the main display. AeroSpace assigns workspace 1 to the main monitor, in the `[workspace-to-monitor-force-assignment]` table of [`modules/aerospace/aerospace.toml`](../../../modules/aerospace/aerospace.toml), so the windows moved there. I set "Main display" once, and macOS saved a display arrangement with the AOC as the main display at 320 Hz. I haven't seen a second switch to FHD 320Hz yet, so I don't know whether macOS applies that arrangement by itself. [Dual Resolution on FHD 320Hz](../../investigations/2026-12-21-monitor-modes.md#dual-resolution-on-fhd-320hz) in the report has what happened on those switches.
 
 ## Brightness and Local Dimming
 
@@ -90,7 +97,7 @@ After each macOS update:
 
 ## The automated test
 
-The choice of a mode, in `packages/monitor/modes.swift`, doesn't need a display and has an automated test, [`tests/monitor-modes-test.swift`](../../../tests/monitor-modes-test.swift). Its mode list for UHD 160Hz is copied from [the report](../../investigations/2026-12-21-monitor-modes.md#mode-list-on-uhd-160hz). Its list for FHD 320Hz is made up until someone records the real one. Run it from the repository root with Xcode's tools, which Nix doesn't manage:
+The choice of a mode, in `packages/monitor/modes.swift`, doesn't need a display and has an automated test, [`tests/monitor-modes-test.swift`](../../../tests/monitor-modes-test.swift). Its mode lists are copied from the report's lists for [UHD 160Hz](../../investigations/2026-12-21-monitor-modes.md#mode-list-on-uhd-160hz) and [FHD 320Hz](../../investigations/2026-12-21-monitor-modes.md#mode-list-on-fhd-320hz). Run it from the repository root with Xcode's tools, which Nix doesn't manage:
 
 ```sh
 xcrun swiftc packages/monitor/modes.swift tests/monitor-modes-test.swift -o /tmp/monitor-modes-test && /tmp/monitor-modes-test

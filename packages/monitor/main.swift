@@ -276,7 +276,7 @@ func readModes(_ id: CGDirectDisplayID, current currentMode: CGDisplayMode)
     }
 
     // Without this option CoreGraphics leaves out every HiDPI mode, including
-    // the monitor's default mode.
+    // mode 152, the monitor's default mode on UHD 160Hz.
     let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
     let listed = (CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode]) ?? []
     let timesListed = Dictionary(grouping: listed, by: \.ioDisplayModeID).mapValues(\.count)

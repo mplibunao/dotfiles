@@ -44,9 +44,9 @@ enum DualResolutionOption: String {
 }
 
 /// Tells the monitor's Dual Resolution option from the mode list alone: on
-/// UHD 160Hz macOS lists no rate above 160 Hz, so a 320 Hz mode means FHD
-/// 320Hz. No mode list has been recorded on FHD 320Hz, so this rule is a
-/// guess, and this function is the one place to correct it.
+/// UHD 160Hz macOS lists no rate above 160 Hz, and on FHD 320Hz it lists
+/// 320 Hz modes, so a 320 Hz mode means FHD 320Hz. The mode lists recorded on
+/// both options are in docs/investigations/2026-12-21-monitor-modes.md.
 func isOnFHD320Hz(_ modes: [DisplayMode]) -> Bool {
   modes.contains { abs($0.refreshRate - 320) <= RefreshRequest.tolerance }
 }

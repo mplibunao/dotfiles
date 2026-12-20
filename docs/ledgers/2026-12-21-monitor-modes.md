@@ -10,6 +10,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 | 2. Write the program and its automated test | done | pair · Orchestrate 2/4: monitor program and test; engineer · Refactor: monitor program | Add the monitor command for the AOC U27G4XM |
 | 3. Choose the build path with one Nix build, then install the command | done | pair · Orchestrate 3/4: Nix build and install path | Build and install the monitor command with Nix |
 | 4. Run the test in CI on a macOS runner, and document the command | done | pair · Orchestrate 4/4: CI test job and documents | Test the monitor mode choice in CI and document the command |
+| 5. Run the probes on FHD 320Hz and record them | done | pair · Orchestrate 5: record the FHD 320Hz probes | Record the monitor probes on FHD 320Hz |
 
 ## Run setup
 
@@ -31,12 +32,12 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Finding: the plan's Background calls mode 149 the fixed twin of mode 152. The probe shows that mode 149 is the Variable mode and mode 152 is the fixed one. The report records what the probe saw.
 - Evidence: the search for a Dual Resolution command found none. AOC's G-Menu 3.34.0 has no such command, and a write to each unidentified item that answers on this monitor changed nothing on the display. Every written value was restored. [The report](../investigations/2026-12-21-monitor-modes.md#the-search-for-a-dual-resolution-command) lists each item.
 - Decision: `fps` ships in the plan's button form, where the command asks for a press of button 2 when the monitor is on the wrong option. Source: my request on 2026-12-21 that `fps` isn't left out, and the search above. This departs from the approved plan, which ships a mode only after its probes pass.
-- Deferred: the probes with the monitor on FHD 320Hz didn't run, because only button 2 selects that option. The path of `fps` that selects 320 Hz is unproven until they do.
+- Deferred: the probes with the monitor on FHD 320Hz didn't run, because only button 2 selects that option. The path of `fps` that selects 320 Hz is unproven until they do. They ran later the same day, as item 5 records.
 
 ## 2. Write the program and its automated test
 
 - Decision: `packages/monitor/modes.swift` holds the choice of one mode from a list, on plain values, and `packages/monitor/main.swift` holds every call into macOS. Source: approved plan.
-- Decision: `fps` asks for the one mode that is 1920 × 1080 at 1x, fixed, at 320 Hz. The program takes the monitor to be on FHD 320Hz when the mode list holds a 320 Hz mode. That rule is a guess until someone records the real list, and it lives in one function, `isOnFHD320Hz`. Source: orchestrator judgment.
+- Decision: `fps` asks for the one mode that is 1920 × 1080 at 1x, fixed, at 320 Hz. The program takes the monitor to be on FHD 320Hz when the mode list holds a 320 Hz mode. That rule is a guess until someone records the real list, and it lives in one function, `isOnFHD320Hz`. Source: orchestrator judgment. Item 5 recorded the list, and it fits the rule.
 - Decision: `status` prints a `mode:` line that names the mode, `none`, or `unavailable`, and the refresh line carries the mode number. Source: agent judgment, from the plan's rule never to name a mode from partial state.
 - Decision: the program checks the Dual Resolution option and chooses the mode before it checks HDR support, so a wrong option gives the button instruction first. All of these checks still run before the first change. Source: agent judgment.
 - Decision: the program asks CoreGraphics for the HiDPI modes too. Without that option the list has 171 modes and lacks modes 149 and 152. Source: a measurement on this Mac.
@@ -48,7 +49,7 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Decision: the refactor loop applied two changes, one helper for both read-back polls and a minimum-rate read for the current mode only. The program's output and exit status for `status`, `play`, `watch`, `work` and `fps` were identical before and after. Source: a RepoPrompt refactor review.
 - Decision: the test keeps the full recorded mode list, which the review proposed to trim. The plan has the test copy the recorded list, and the full copy can be checked against the report line by line. Source: approved plan.
 - Deferred: three small cleanups from the follow-up review that don't change what the command does: `chooseMode` returning a mode number in place of a whole mode, opening SkyLight once for its three symbols, and one definition for the 3-second limit that the two timeout messages repeat.
-- Deferred, each needs a person at the monitor: a run with the AOC detached, a look at the monitor's own menu, the brightness keys after HDR goes off, and the path of `fps` that selects 320 Hz. A display that gets a new ID after a change never happened, so that path is untested as well.
+- Deferred, each needs a person at the monitor: a run with the AOC detached, a look at the monitor's own menu, the brightness keys after HDR goes off, and the path of `fps` that selects 320 Hz, which item 5 ran later. A display that gets a new ID after a change never happened, so that path is untested as well.
 
 ## 3. Choose the build path with one Nix build, then install the command
 
@@ -80,8 +81,20 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence (2026-12-21): on [pull request 43](https://github.com/mplibunao/dotfiles/pull/43) the three checks passed: the flake check, the secret scan, and the new job on a macOS runner, which took 14 seconds.
 - Evidence (2026-12-21): a draft pull request from a throwaway branch added one wrong case to the test. The job failed with `31 cases, 1 failed`, so a real failure shows as a failed check. That pull request is closed and its branch is deleted.
 - Deferred: the three comments in this repository about the `ld` crash still describe macOS 26. The plan makes updating them a separate change.
-- Deferred: the throwaway probes in `~/.cache/monitor-160hz/` stay until the probes on FHD 320Hz have run. They aren't in the repository.
+- Deferred: the throwaway probes in `~/.cache/monitor-160hz/` stayed until the probes on FHD 320Hz had run. They were never in the repository, and item 5 deleted them.
+
+## 5. Run the probes on FHD 320Hz and record them
+
+- Evidence (2026-12-21, morning): I pressed button 2 and chose FHD 320Hz. macOS offered a 320 Hz mode and selected it by itself: 1920 × 1080 at 1x, fixed 320 Hz, HDR off. `monitor fps` confirmed both settings and changed nothing. From HDR on at 240 Hz, `monitor fps` turned HDR off and selected 320 Hz. `monitor work` on that option changed nothing and asked for UHD 160Hz. After the press back to UHD 160Hz, macOS restored the earlier resolution, scaling and rate by itself. [The report](../investigations/2026-12-21-monitor-modes.md#dual-resolution-on-fhd-320hz) has the details and the mode list.
+- Decision: the program's logic stays as it was. The recorded list confirms the rule in `isOnFHD320Hz`, and only its comment changed. Source: the recorded list.
+- Decision: the test's list for FHD 320Hz is now the recorded one, and its `fps` cases use the real mode numbers. Source: approved plan, which has the test copy the recorded lists.
+- Evidence: the test runs 30 cases and all pass. With `fps` changed to accept a Variable mode, 3 cases fail.
+- Evidence: read scans of every standard code and of both AOC pages, taken on FHD 320Hz, match the scans from UHD 160Hz except for the signal frequency and the usage time. No item reflects Dual Resolution, so button 2 is the only way to switch it.
+- Finding: the first switch to FHD 320Hz made the laptop's screen the main display, and AeroSpace moved workspace 1 there. I set "Main display" for the AOC once while on FHD 320Hz, and macOS saved that arrangement. The runbook has the step.
+- Evidence: a RepoPrompt review and three follow-up rounds ended with no findings. The refactor review led to one change: the runbook's steps for `fps` now come before the account of the first switch.
+- Evidence: the two comment edits give the package a new store path. A Nix build of the final source produced a binary that is identical, byte for byte, to the installed one, so the installed command is the code in this pull request.
+- Deferred: a second switch to FHD 320Hz, which would show whether macOS applies the saved arrangement by itself, the time the display takes to return after a press of button 2, and a mode list on UHD 120Hz.
 
 ## Parked decisions
 
-- Does `fps` work on the real monitor? Nobody has seen the mode list that macOS reports on FHD 320Hz, so the path that selects 320 Hz has never run. Options: I press button 2, choose FHD 320Hz and run `monitor fps`, or `fps` is removed. Recommendation: try it once, because the command changes nothing when it finds no 320 Hz mode. Blocks: nothing in `work`, `play`, `watch` or `status`.
+- Does `fps` work on the real monitor? Nobody has seen the mode list that macOS reports on FHD 320Hz, so the path that selects 320 Hz has never run. Options: I press button 2, choose FHD 320Hz and run `monitor fps`, or `fps` is removed. Recommendation: try it once, because the command changes nothing when it finds no 320 Hz mode. Blocks: nothing in `work`, `play`, `watch` or `status`. Answer (2026-12-21): I pressed button 2 and `monitor fps` works, as item 5 records. `fps` stays.
