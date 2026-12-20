@@ -77,7 +77,10 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence: GitHub's "Actions limits" page gives no queue limit for a job on a GitHub-hosted runner and cancels a workflow run after 35 days, so a job that waits for a macOS runner is cancelled at worst and doesn't fail. The repository has one active ruleset on `main`, with no required status checks, and no branch protection.
 - Evidence: a RepoPrompt review and five follow-up rounds ended with no findings. A second agent's pass over the runbook led to four fixes to steps a reader couldn't act on.
 - Decision: the refactor review led to two cuts of repeated text. The workflow's header and the runbook now point to [Cross-platform](../architecture/cross-platform.md#continuous-integration) for what the CI job covers, and the runbook leaves the command's measured duration to the investigation report. Source: a RepoPrompt refactor review.
+- Evidence (2026-12-21): on [pull request 43](https://github.com/mplibunao/dotfiles/pull/43) the three checks passed: the flake check, the secret scan, and the new job on a macOS runner, which took 14 seconds.
+- Evidence (2026-12-21): a draft pull request from a throwaway branch added one wrong case to the test. The job failed with `31 cases, 1 failed`, so a real failure shows as a failed check. That pull request is closed and its branch is deleted.
 - Deferred: the three comments in this repository about the `ld` crash still describe macOS 26. The plan makes updating them a separate change.
+- Deferred: the throwaway probes in `~/.cache/monitor-160hz/` stay until the probes on FHD 320Hz have run. They aren't in the repository.
 
 ## Parked decisions
 
