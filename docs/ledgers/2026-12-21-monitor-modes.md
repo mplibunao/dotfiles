@@ -96,6 +96,25 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Evidence: the two comment edits give the package a new store path. A Nix build of the final source produced a binary that is identical, byte for byte, to the installed one, so the installed command is the code in this pull request.
 - Deferred: a second switch to FHD 320Hz, which would show whether macOS applies the saved arrangement by itself, the time the display takes to return after a press of button 2, and a mode list on UHD 120Hz.
 
+## Decisions from the plan
+
+The plan for this run isn't kept. This section states the decisions it made that the items above don't state.
+
+- Decision: the command is kept in this repository, so that it's version controlled. Source: my decision on 2026-12-20.
+- Decision: `work` is HDR off with fixed 160 Hz, for coding. `play` is HDR on with Variable refresh, for games. `watch` is HDR on with fixed 160 Hz, for movies. Source: my decision on 2026-12-20.
+- Decision: a fourth mode, `fps`, uses the monitor's 1920 × 1080 at 320 Hz option, with HDR off and a fixed 320 Hz, for fast shooter games. Source: my decision on 2026-12-21.
+- Decision: a mode works without the monitor's buttons wherever the monitor allows that. Source: my decision on 2026-12-20. Only the Dual Resolution setting needs a button, as item 5 records.
+- Decision: `work` doesn't reset Brightness. The command changes only HDR and the refresh mode, and Brightness stays with the keyboard brightness keys. Source: my decision on 2026-12-20.
+- Decision: Local Dimming stays on Medium for every use. It changes only if it starts to bother me. Source: my decision on 2026-12-20.
+- Decision: when another display is attached together with the AOC, the command ignores it and changes only the AOC. Source: my decision on 2026-12-21.
+- Decision: the program is written in Swift and built into one binary. Nix builds it if that works, and Xcode's tools build it with one documented command if it doesn't. Source: my decision on 2026-12-20. Item 3 records that Nix built it.
+- Decision: the monitor's serial number and its EDID, the data block in which a monitor describes itself, never enter this repository or the command's output, because the repository is public. Source: my decision on 2026-12-20.
+- Decision: the code that needs no monitor has an automated test. The test runs in CI on a macOS runner, and CI doesn't fail when no macOS runner is free. Source: my decision on 2026-12-21.
+- Decision: the program has no lock file, no refusal to run as root, no time limit on a hung system call and no stored record of the display. One person runs it by hand a few times a day, it makes at most two changes, and each run ends with a read-back. Source: the design review of the plan.
+- Decision: the command has no keyboard shortcut and no hand-written Fish completion. The commands are short and `--help` lists them. If a shortcut is added later, the command gets a lock in the same change, because a repeating key can start overlapping runs. Source: approved plan.
+- Deferred: two indirect routes to Local Dimming are untested. One is a Gamer preset that might store its own Local Dimming value. The other is a separate value that the monitor might keep while HDR is on. They matter only if Local Dimming stops being Medium for every use.
+- Evidence (2026-12-21): the direct route to Local Dimming doesn't work. The monitor's capabilities string doesn't list it, and no readable setting followed a change of it in the monitor's menu. AOC's own program uses the item `E2 A0 18` for Local Dimming on other models. A write of Off to that item left the monitor's menu on Medium.
+
 ## Parked decisions
 
 - Does `fps` work on the real monitor? Nobody has seen the mode list that macOS reports on FHD 320Hz, so the path that selects 320 Hz has never run. Options: I press button 2, choose FHD 320Hz and run `monitor fps`, or `fps` is removed. Recommendation: try it once, because the command changes nothing when it finds no 320 Hz mode. Blocks: nothing in `work`, `play`, `watch` or `status`. Answer (2026-12-21): I pressed button 2 and `monitor fps` works, as item 5 records. `fps` stays.
