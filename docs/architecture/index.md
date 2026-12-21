@@ -16,7 +16,7 @@ How the configuration works now. These docs are edited in place when the configu
 - [Packages and tiers](packages-and-tiers.md): the tier lists and how to add or remove a package.
 - [Dotfiles mapping](dotfiles-mapping.md): how files reach the home directory, and which stay manual.
 - [GUI apps](gui-apps.md): Homebrew casks, the allowed brews, apps installed by hand, and login items.
-- [Cross-platform](cross-platform.md): what runs where, and what CI checks on Linux.
+- [Cross-platform](cross-platform.md): what runs where, and what CI checks on Linux and on a macOS runner.
 
 ## Running it
 
@@ -37,6 +37,7 @@ How the configuration works now. These docs are edited in place when the configu
 - [CLIProxyAPI and the usage dashboard](runbooks/cli-proxy-api.md)
 - [Cloudflared named tunnel](../../modules/cloudflared/README.md): the procedure is in the module's folder.
 - [CodexBar profile home](runbooks/codexbar.md)
+- [Monitor modes](runbooks/monitor.md)
 - [OpenCode in RepoPrompt CE](runbooks/opencode-repoprompt.md)
 - [Phone Harness](runbooks/phone-harness.md)
 - [Surf CLI](runbooks/surf-cli.md)

@@ -16,12 +16,12 @@ dotfiles/
 ├── modules/<tool>/          # one or more modules plus the files they read or link
 ├── packages/                # custom derivations (callPackage targets)
 ├── scripts/                 # operational scripts, linked into ~/.local/bin
-├── tests/                   # shell and Python tests for the scripts and modules
+├── tests/                   # shell, Python and Swift tests for the scripts, modules and packages
 ├── data/workspaces.toml     # AeroSpace workspace registry
 ├── docs/                    # architecture docs, ADRs, ledgers, investigations
 ├── .claude/                 # Claude Code commands and the bootstrap skill
 ├── .githooks/               # pre-commit and pre-push hooks (Docs and records, Hooks)
-└── .github/workflows/       # CI on Linux: flake evaluation and a secret scan
+└── .github/workflows/       # CI: flake evaluation and a secret scan on Linux, the monitor test on macOS
 ```
 
 [Overview](overview.md) explains how these layers fit together, and [Docs and records](docs-and-records.md) covers `docs/`.
