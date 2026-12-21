@@ -71,7 +71,11 @@ lsof -a -p (pgrep -f 'src/server/index.ts') -d cwd -Fn | grep '^n'
 
 Switch with the [level 4 command of the command ladder](../command-ladder.md#level-4-apply), after the checks before it pass and you have approval.
 
-A switch reloads a job whose LaunchAgent plist changed: it runs `launchctl bootout`, waits for launchd to drop the job, then `launchctl bootstrap`, and fails if the job does not stay up for a few seconds. launchd reads a plist only when the job is bootstrapped, so `launchctl kickstart -k` restarts the old definition and a changed plist never takes effect without that reload. An unchanged job is left running. The plist that was loaded is recorded in `~/.local/state/cli-proxy-api/com.mp.cli-proxy-api.loaded-plist` (and the same under `cli-proxy-dashboard`); the first switch after this logic was added reloads each job once because no record exists yet.
+A switch installs each plist, `com.mp.cli-proxy-api` and `com.mp.cli-proxy-dashboard`, in `~/Library/LaunchAgents` as a regular file, and the plist runs the program only after `/nix/store` exists. [LaunchAgent plists](../dotfiles-mapping.md#launchagent-plists) has the mechanism and the reason.
+
+The switch then loads each job. It bootstraps a job that launchd doesn't have. It reloads a job whose LaunchAgent plist changed: it runs `launchctl bootout`, waits for launchd to drop the job, then `launchctl bootstrap`, and fails if the job does not stay up for a few seconds. launchd reads a plist only when the job is bootstrapped, so `launchctl kickstart -k` restarts the old definition and a changed plist never takes effect without that reload.
+
+To tell whether the plist changed, the switch compares the store path of the generated plist, which changes with the content, with the one recorded in `~/.local/state/cli-proxy-api/com.mp.cli-proxy-api.loaded-plist` (and the same under `cli-proxy-dashboard`). It writes the record only after the job has stayed up. The next switch retries a failed load, and a job with no record counts as changed. If the record matches, a running job is left alone and a loaded job with no process fails the switch.
 
 To reload by hand:
 
