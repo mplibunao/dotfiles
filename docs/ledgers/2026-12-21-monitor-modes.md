@@ -67,7 +67,8 @@ This run adds a `monitor` command for host `m5-mbp`. It switches the external AO
 - Decision: I gave my password in the private prompt before the build existed, so the switch could run while I was away. Source: my request on 2026-12-21. The command ladder has the prompt name the built commit, which it could not.
 - Evidence (2026-12-21): `darwin-rebuild switch` from that branch exited with 0. In Fish, `type -a monitor` printed one path, in the Home Manager profile. The three LaunchAgents were still regular files with the `wait4path` wrapper and still loaded. The password file was deleted after the command.
 - Evidence: with the installed command, `play`, `watch` and `work` each reached their state and exited with 0, a second `work` changed nothing, and `fps` on UHD 160Hz exited with 1 without a change. A camera view showed the picture return after each change. The display ended at HDR off, mode 152 and Brightness 100.
-- Deferred: once both pull requests are in `main`, a switch from `main` gives the same system from a published commit, and the local branch `integration/monitor-modes-switch` can go.
+- Evidence (2026-12-21): pull request 42 merged, and this branch merged `main`. Built from this branch, the system has no package difference from the live one, the same three LaunchAgent plists, and a `monitor` binary identical to the installed one. `nix-verify --to 3` passed. The local branch `integration/monitor-modes-switch` is deleted.
+- Deferred: the live system was built from that local branch. The next switch from `main`, after this pull request merges, gives the same system from a published commit.
 
 ## 4. Run the test in CI on a macOS runner, and document the command
 
