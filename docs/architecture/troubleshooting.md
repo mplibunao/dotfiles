@@ -193,6 +193,8 @@ Two kinds of mapping skip this procedure:
 - Mappings with `force = true` skip the collision check. [Forced Mappings](dotfiles-mapping.md#forced-mappings) lists the paths and says what activation does with whatever occupies them.
 - `modules/whisper-model/default.nix` checks the Whisper model's cache path before Home Manager's collision check and refuses an occupied path or an unexpected symlink. Moving or removing that path needs its own approval; the module's error message says which path.
 
+One backup collision to expect is a rollback to a generation that maps the `com.mp.cli-proxy-api`, `com.mp.cli-proxy-dashboard`, and `com.mp.executor` plists with `home.file`, as links into the store. The generations built just before `modules/launch-agent-file.nix` was added did. Home Manager moves the regular plists in `~/Library/LaunchAgents` to `<label>.plist.backup` to make room for those links. After you switch forward again, a second rollback to that generation stops on the taken backup name until you move those backups aside with the `mv -n` command from the first case.
+
 ### "permission denied"
 
 **Error:**
@@ -315,6 +317,28 @@ if [ -e '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]; then
     . '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
 fi
 ```
+
+### A LaunchAgent is missing after a reboot
+
+**Symptom:** After login, `com.mp.cli-proxy-api`, `com.mp.cli-proxy-dashboard`, or `com.mp.executor` isn't running. With the Claude route on, a missing proxy stops every new proxied Claude Code request ([If the proxy is down](runbooks/cli-proxy-api.md#if-the-proxy-is-down)).
+
+**Check**, in the logged-in GUI session (not SSH):
+```bash
+launchctl list | grep com.mp
+ls -l ~/Library/LaunchAgents/com.mp.{cli-proxy-api,cli-proxy-dashboard,executor}.plist
+```
+
+The first command lists the jobs launchd has loaded. A running job has a process ID in the first column, and a label missing from the list isn't loaded. `com.mp.cli-proxy-env` runs once at login and shows `-` there, which is normal. The second command lists the three plists by name. A missing one prints `No such file or directory`, and each present one should be a regular file with mode `-r--r--r--`. An arrow (`->`) means the plist is a link, which [LaunchAgent plists](dotfiles-mapping.md#launchagent-plists) says can fail to load at login.
+
+**Solution:** If a plist is missing, a switch installs it as a regular file. The same switch loads the job when launchd doesn't have it. If the plist exists, bootstrap the job when its label is missing from the list. This example loads Executor:
+
+```bash
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.mp.executor.plist
+```
+
+When `bootstrap` fails, `plutil -lint` on the plist says whether the plist is malformed. The next switch replaces a linked plist with a regular file.
+
+A label listed with `-` is loaded but has no process, and launchd rejects a second `bootstrap` for it. Read its logs under `~/.local/state/` (`cli-proxy-api`, `cli-proxy-dashboard`, or `executor`) instead. Executor stays stopped after a clean exit, so `-` can be normal for it.
 
 ### Gatekeeper Blocking
 
