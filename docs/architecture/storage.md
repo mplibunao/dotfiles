@@ -120,6 +120,8 @@ nix-store -q --tree $(nix-build '<nixpkgs>' -A <package> --no-out-link)
 
 Large closures (>1GB) should be evaluated carefully.
 
+The model voice that `mp.kokoroTts.enable` turns on in [`modules/kokoro-tts`](../../modules/kokoro-tts/default.nix) adds about 4 GiB: 2.9 GiB for the Qwen3-TTS model and 1.1 GiB for its Python packages. Turning the option off and then collecting garbage frees that space once no generation that you keep still uses it.
+
 ### 4. Use DevShells for Project Tools
 
 Don't install project-specific tools globally. Use devShells:

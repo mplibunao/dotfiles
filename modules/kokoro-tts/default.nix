@@ -1,11 +1,16 @@
-# The ccctl speech daemon and the Kokoro voice worker
+# The ccctl speech daemon and its model voice
 #
 # mp.kokoroTts.daemon.enable runs the ccctl speech daemon (`ccctl ttsd run`)
 # as the LaunchAgent com.mp.ccctl.ttsd. Without a voice worker, macOS `say` is
 # its only voice.
 #
-# mp.kokoroTts.enable installs the Kokoro-82M ONNX worker and `kokoro-say`, a
-# client of the daemon, and gives the daemon that worker.
+# mp.kokoroTts.enable installs the Qwen3-TTS voice worker and `kokoro-say`, a
+# client of the daemon, and gives the daemon that worker. The worker runs the
+# model through mlx-audio on the GPU. The daemon starts it on the first line
+# it speaks and stops it after some idle minutes. It adds about 4 GiB to the
+# Nix store: 2.9 GiB of model and 1.1 GiB of Python packages.
+#
+# The option names say Kokoro to match the daemon's CCCTL_KOKORO_ variables.
 #
 {
   config,
@@ -17,63 +22,25 @@
 let
   cfg = config.mp.kokoroTts;
 
-  # Python environment with required packages
-  pythonEnv = pkgs.python312.withPackages (ps: [
-    ps.onnxruntime
-    ps.ttstokenizer
-    ps.soundfile
-    ps.numpy
-  ]);
+  # mlx-audio and its Python packages, from the default Python set. The
+  # nixpkgs build farm builds that set, so its packages usually come from the
+  # binary cache.
+  pythonEnv = pkgs.python3.withPackages (ps: [ (ps.callPackage ../../packages/mlx-audio { }) ]);
 
-  # NLTK data required by ttstokenizer (fetched directly, no network during build)
-  nltkTagger = pkgs.fetchzip {
-    url = "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/taggers/averaged_perceptron_tagger_eng.zip";
-    sha256 = "sha256-BrGa4NeDVdFpTyVLsB4+5i5/N998HGqNUtgEKNQqvUo=";
-    stripRoot = false;
-  };
+  qwenModel = pkgs.callPackage ../../packages/qwen3-tts-model { };
 
-  nltkCmudict = pkgs.fetchzip {
-    url = "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/cmudict.zip";
-    sha256 = "sha256-iSSqqygYwAuA4d0721Z/ZeWTtgkd4bKircAfWQ3pYXU=";
-    stripRoot = false;
-  };
-
-  # Combined NLTK data directory
-  nltkData = pkgs.symlinkJoin {
-    name = "nltk-data-kokoro";
-    paths = [ ];
-    postBuild = ''
-      mkdir -p $out/taggers $out/corpora
-      ln -s ${nltkTagger}/averaged_perceptron_tagger_eng $out/taggers/
-      ln -s ${nltkCmudict}/cmudict $out/corpora/
-    '';
-  };
-
-  # Kokoro ONNX model from NeuML/kokoro-base-onnx (~345 MB)
-  kokoroModel = pkgs.fetchurl {
-    url = "https://huggingface.co/NeuML/kokoro-base-onnx/resolve/main/model.onnx";
-    sha256 = "0jbyypnwklj959x0v2ll4dcr5wljfvn5l7ag1fvfkzkygx2l5vzb";
-    name = "kokoro-82m.onnx";
-  };
-
-  # Voice embeddings JSON
-  kokoroVoices = pkgs.fetchurl {
-    url = "https://huggingface.co/NeuML/kokoro-base-onnx/resolve/main/voices.json";
-    sha256 = "01fz12x4z3c5s79akl9ra5j19z0sk6gdki960yck1jrkhc76f96w";
-    name = "kokoro-voices.json";
-  };
-
-  # Kokoro worker script (daemon mode, stdin/stdout NDJSON)
-  kokoroWorkerScript = pkgs.writeText "kokoro-worker.py" (builtins.readFile ./kokoro-worker.py);
-
+  # The daemon passes the worker a short list of variables (HOME, PATH, the
+  # Hugging Face cache locations and its own CCCTL_KOKORO_ ones), so the
+  # wrapper sets the rest itself. `-I` keeps PYTHONPATH and the user's site
+  # packages out. The offline settings keep the Hugging Face libraries off the
+  # network, because the model is a local folder.
   kokoroWorker = pkgs.writeShellApplication {
     name = "kokoro-worker";
-    runtimeInputs = [ pythonEnv ];
     text = ''
-      export NLTK_DATA="${nltkData}"
-      export KOKORO_MODEL_PATH="${kokoroModel}"
-      export KOKORO_VOICES_PATH="${kokoroVoices}"
-      exec "${pythonEnv}/bin/python" "${kokoroWorkerScript}" "$@"
+      export QWEN_TTS_MODEL_DIR=${qwenModel}
+      export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+      export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+      exec ${pythonEnv}/bin/python -I ${./kokoro-worker.py} "$@"
     '';
   };
 
@@ -116,7 +83,7 @@ let
 in
 {
   options.mp.kokoroTts = {
-    enable = lib.mkEnableOption "the Kokoro ONNX voice worker and kokoro-say";
+    enable = lib.mkEnableOption "the Qwen3-TTS voice worker and kokoro-say";
 
     daemon = {
       enable = lib.mkEnableOption "the ccctl speech daemon as a LaunchAgent started at login";
@@ -128,30 +95,14 @@ in
       };
     };
 
-    coreml = {
-      mode = lib.mkOption {
-        type = lib.types.enum [
-          "auto"
-          "on"
-          "off"
-        ];
-        default = "auto";
-        description = "CoreML execution provider mode for kokoro-worker (auto/on/off).";
-      };
-    };
   };
 
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
-      # Add kokoro-say + kokoro-worker to path
+      # `ccctl doctor` looks for kokoro-worker in the per-user profile.
       home.packages = [
         kokoroSay
         kokoroWorker
-      ];
-
-      # Warn about storage requirements
-      warnings = [
-        "mp.kokoroTts: Adds ~1.85 GiB to Nix store (python312 + onnxruntime + ~345MB model)"
       ];
     })
 
@@ -199,7 +150,6 @@ in
           ThrottleInterval = 10;
           EnvironmentVariables = lib.mkIf cfg.enable {
             CCCTL_KOKORO_WORKER_BIN = "${kokoroWorker}/bin/kokoro-worker";
-            CCCTL_KOKORO_COREML = cfg.coreml.mode;
           };
           StandardOutPath = daemonLog;
           StandardErrorPath = daemonLog;

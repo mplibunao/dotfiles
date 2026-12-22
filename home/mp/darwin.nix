@@ -47,15 +47,11 @@
 
   mp = {
     kokoroTts = {
-      # Kokoro TTS - local AI text-to-speech via ONNX
-      # TODO: Re-enable once the current unstable nixpkgs pin can link native
-      # packages on this machine (cctools ld Trace/BPT trap 5) or Hydra caches
-      # the pinned rev — its onnxruntime/python stack must compile locally today
-      # and fails at the link step.
-      enable = false;
+      # The model voice: Qwen3-TTS through mlx-audio, with `say` as the
+      # daemon's fallback.
+      enable = true;
 
-      # The ccctl speech daemon starts at login. Without the voice worker above,
-      # `say` is its only voice.
+      # The ccctl speech daemon starts at login.
       daemon.enable = true;
     };
 
