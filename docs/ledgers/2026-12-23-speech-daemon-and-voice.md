@@ -8,7 +8,7 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 |------|---------|---------------|---------|
 | 1. The speech daemon runs as a login service (plan slice 2) | done | pair · Dotfiles 1/3: speech daemon login service | `Start the ccctl speech daemon at login` |
 | 2. `terminal-notifier`, `starship` and `whisper-cpp` come from the primary pin (plan slice 8) | pending | | |
-| 3. The Qwen voice worker and its model are Nix packages (plan slice 7) | pending | | |
+| 3. The Qwen voice worker and its model are Nix packages (plan slice 7) | done | pair · Dotfiles 3/3: Qwen voice worker and model as Nix packages | `Package the Qwen voice worker and its model with Nix` |
 | 4. One approval covers the switches of a piece of work, and it is asked at the start | pending | | |
 
 ## Run decisions
@@ -27,3 +27,19 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 - Evidence: `nix flake check --no-build --all-systems` passes and the host evaluates. `darwin-rebuild build` succeeds, and the comparison with the live system adds only the job's plist. The level 3 dry run prints the folder creation and the plist install. The rendered plist passes `plutil -lint`.
 - Known limit: when `~/.claude/scripts/ccctl` is missing, as on a new Mac before claude-toolkit's `setup.sh` has run, launchd retries every 10 seconds until it exists.
 - After the switch: the daemon that was started by hand in a tmux session must stop, or the job fails every 10 seconds because the socket is taken.
+
+## 3. The Qwen voice worker and its model are Nix packages
+
+- Decision: `packages/mlx-audio` builds `mlx-audio` 0.6.12 from its GitHub tag. `mlx` comes from nixpkgs' `mlx-bin` with the Metal runtime for macOS 26, because nixpkgs builds its own `mlx` package without Metal, and that build runs on the CPU alone. `mlx-bin` has wheels for Python 3.13 and 3.14 only, so the worker runs on the default `python3`. The plan expected `python312Packages.mlx`. Source: measured by the implementing agent.
+- Decision: no other package was written. Three version floors are relaxed: `filelock` and `urllib3`, which upstream raises for the security of its network code while the worker opens no connection, and the build's `setuptools`. Source: a measured build failure and the implementing agent's judgment.
+- Decision: the model is its own package, `packages/qwen3-tts-model`. It holds the twelve files that the loader reads from `mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit` at one pinned revision, with one fetch for each file. The hashes were computed from the copy already on this Mac, after each file was checked against the revision's published git blob ID or LFS SHA-256. The two weight files were added to the Nix store from that copy, so they were not downloaded again. Source: implementing agent, following `docs/architecture/repository-layout.md`.
+- Decision: `modules/kokoro-tts/kokoro-worker.py` is rewritten from the draft worker. It keeps the language `english`, clears MLX's cache after every request, and writes one WAV file for each line, through a temporary file. Its wrapper sets the model folder and the Hugging Face offline variables and runs `python -I`, and the worker checks for the model before it imports anything. The ONNX environment, the NLTK data, the Kokoro model and the CoreML option are removed. Source: approved plan, section I, and review findings for the input handling.
+- Decision: `mp.kokoroTts.enable` is on. The module's storage warning is removed, because it would print on every build, and the size is in the module header and in `docs/architecture/storage.md`. Source: implementing agent's judgment.
+- Decision: one refactor review covered items 1 and 3. It found one simplification, a direct reference to the worker script, which is applied. Source: refactor review finding.
+- Evidence: the worker, built with Nix and run from the store with network access denied and an empty home folder, printed `ready` after 2.4 seconds and wrote six WAV files of 1.3 to 14.6 seconds. No file was played. `whisper.cpp` transcribed each one back to its sentence, apart from names such as "Nix".
+- Evidence: memory, as the macOS footprint, was 3.3 GB between lines and 11.4 to 11.9 GB at the peak of a 14.6-second line. The draft measured 3.2 GB and 8 to 11 GB.
+- Evidence: the daemon and the worker together, without sound. A scratch daemon ran this Mac's `ccctl` binary under a sandbox profile that forbids starting `afplay` and `say`, with a private home, socket and audio folder. The worker started under the daemon's supervisor and was ready in 3.4 seconds. Two lines were synthesized into the private folder, and playback failed with the sandbox's refusal. The queue was empty afterwards, and no worker process remained after the shutdown.
+- Evidence: `nix flake check --no-build --all-systems` passes and the host evaluates. `darwin-rebuild build` succeeds. The comparison with the live system removes nothing and adds 3.96 GiB for this item: 2.87 GiB of model and 1.09 GiB of Python packages. The level 3 dry run passes, and the rendered job's only variable is `CCCTL_KOKORO_WORKER_BIN`.
+- Known limit: the first start of the worker after a new build or a macOS update took 32.8 seconds while Metal compiled its kernels, and the daemon waits 20 seconds for `ready`. That one line goes to `say`. Later starts took 2.4 to 4.7 seconds.
+- Not verified: a cold download of the two weight files, playback through the speakers, which the checks excluded on purpose, and the job as launchd starts it. The last two need the switch.
+- Rollback: set the provider to `say` first, with `ccctl tts provider set say`, because that setting is stored outside Nix.
