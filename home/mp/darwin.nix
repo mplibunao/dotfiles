@@ -46,12 +46,18 @@
   };
 
   mp = {
-    # Kokoro TTS - local AI text-to-speech via ONNX
-    # TODO: Re-enable once the current unstable nixpkgs pin can link native
-    # packages on this machine (cctools ld Trace/BPT trap 5) or Hydra caches
-    # the pinned rev — its onnxruntime/python stack must compile locally today
-    # and fails at the link step.
-    kokoroTts.enable = false;
+    kokoroTts = {
+      # Kokoro TTS - local AI text-to-speech via ONNX
+      # TODO: Re-enable once the current unstable nixpkgs pin can link native
+      # packages on this machine (cctools ld Trace/BPT trap 5) or Hydra caches
+      # the pinned rev — its onnxruntime/python stack must compile locally today
+      # and fails at the link step.
+      enable = false;
+
+      # The ccctl speech daemon starts at login. Without the voice worker above,
+      # `say` is its only voice.
+      daemon.enable = true;
+    };
 
     # Cloudflare named tunnel config (manual run lifecycle)
     cloudflared.enable = true;

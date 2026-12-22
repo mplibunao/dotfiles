@@ -1,15 +1,11 @@
-# Kokoro TTS Home Manager Module
+# The ccctl speech daemon and the Kokoro voice worker
 #
-# Provides local AI-powered text-to-speech using the Kokoro-82M model.
-# Uses ONNX runtime for fast inference on Apple Silicon.
+# mp.kokoroTts.daemon.enable runs the ccctl speech daemon (`ccctl ttsd run`)
+# as the LaunchAgent com.mp.ccctl.ttsd. Without a voice worker, macOS `say` is
+# its only voice.
 #
-# Usage in your darwin.nix:
-#   mp.kokoroTts.enable = true;
-#
-# This creates a `kokoro-say` wrapper script accessible at:
-#   ~/.nix-profile/bin/kokoro-say
-#
-# The daemon is managed via LaunchAgent when enabled.
+# mp.kokoroTts.enable installs the Kokoro-82M ONNX worker and `kokoro-say`, a
+# client of the daemon, and gives the daemon that worker.
 #
 {
   config,
@@ -112,65 +108,18 @@ let
     '';
   };
 
-  ccctlScript = cfg.daemon.ccctlPath;
-  daemonSocket = "${config.home.homeDirectory}/.claude/ccctl/tts/kokoro.sock";
-  daemonTmpDir = "${config.home.homeDirectory}/.claude/ccctl/tts/tmp";
-  daemonLog = "${config.home.homeDirectory}/.claude/ccctl/tts/daemon.log";
-  launchAgentPlist = pkgs.writeText "com.mp.ccctl.ttsd.plist" ''
-    <?xml version="1.0" encoding="UTF-8"?>
-    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-    <plist version="1.0">
-      <dict>
-        <key>Label</key>
-        <string>com.mp.ccctl.ttsd</string>
-        <key>ProgramArguments</key>
-        <array>
-          <string>${ccctlScript}</string>
-          <string>ttsd</string>
-          <string>run</string>
-          <string>--check-deps</string>
-        </array>
-        <key>RunAtLoad</key>
-        <true/>
-        <key>KeepAlive</key>
-        <dict>
-          <key>SuccessfulExit</key>
-          <false/>
-        </dict>
-        <key>ThrottleInterval</key>
-        <integer>10</integer>
-        <key>EnvironmentVariables</key>
-        <dict>
-          <key>CCCTL_KOKORO_WORKER_BIN</key>
-          <string>${kokoroWorker}/bin/kokoro-worker</string>
-          <key>CCCTL_KOKORO_SOCKET</key>
-          <string>${daemonSocket}</string>
-          <key>CCCTL_KOKORO_TMP_DIR</key>
-          <string>${daemonTmpDir}</string>
-          <key>CCCTL_KOKORO_COREML</key>
-          <string>${cfg.coreml.mode}</string>
-          <key>PATH</key>
-          <string>${lib.makeBinPath [ pkgs.bun ]}:/usr/bin:/bin</string>
-        </dict>
-        <key>StandardOutPath</key>
-        <string>${daemonLog}</string>
-        <key>StandardErrorPath</key>
-        <string>${daemonLog}</string>
-      </dict>
-    </plist>
-  '';
+  # The daemon's folder in ccctl's state directory. The daemon puts its socket
+  # and audio folder here and finds both without being told.
+  ttsDir = "${config.home.homeDirectory}/.claude/ccctl/tts";
+  daemonLog = "${ttsDir}/daemon.log";
 
 in
 {
   options.mp.kokoroTts = {
-    enable = lib.mkEnableOption "Kokoro TTS (local AI text-to-speech)";
+    enable = lib.mkEnableOption "the Kokoro ONNX voice worker and kokoro-say";
 
     daemon = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Whether to install and auto-start the Kokoro daemon via LaunchAgent.";
-      };
+      enable = lib.mkEnableOption "the ccctl speech daemon as a LaunchAgent started at login";
 
       ccctlPath = lib.mkOption {
         type = lib.types.str;
@@ -192,29 +141,78 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = lib.hasPrefix "/" cfg.daemon.ccctlPath;
-        message = "mp.kokoroTts.daemon.ccctlPath must be an absolute path.";
-      }
-    ];
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      # Add kokoro-say + kokoro-worker to path
+      home.packages = [
+        kokoroSay
+        kokoroWorker
+      ];
 
-    # Add kokoro-say + kokoro-worker to path
-    home.packages = [
-      kokoroSay
-      kokoroWorker
-    ];
+      # Warn about storage requirements
+      warnings = [
+        "mp.kokoroTts: Adds ~1.85 GiB to Nix store (python312 + onnxruntime + ~345MB model)"
+      ];
+    })
 
-    home.file = lib.mkIf cfg.daemon.enable {
-      "Library/LaunchAgents/com.mp.ccctl.ttsd.plist" = {
-        source = launchAgentPlist;
+    (lib.mkIf cfg.daemon.enable {
+      assertions = [
+        {
+          # `env` would read a path with `=` as a variable assignment.
+          assertion = lib.hasPrefix "/" cfg.daemon.ccctlPath && !(lib.hasInfix "=" cfg.daemon.ccctlPath);
+          message = "mp.kokoroTts.daemon.ccctlPath must be an absolute path without `=`.";
+        }
+      ];
+
+      # Home Manager installs the plist as a regular file, starts the program
+      # only once /nix/store is mounted, and reloads the job when the plist
+      # changes. launchd restarts the daemon after a failed exit only. After
+      # `ccctl ttsd shutdown`, or the wrapper's --check-deps exit when the ccctl
+      # binary is missing, it stays stopped until a login, a switch that changes
+      # the plist, or `launchctl kickstart` starts it.
+      #
+      # The daemon reads the summarizer's proxy login from the login session at
+      # each call, and uses its own copy when the session has none. launchd
+      # gives every job it starts after cli-proxy-env the session's copy, so
+      # `env -u` drops it, and turning the proxy route off then reaches the
+      # summarizer too. It drops ANTHROPIC_API_KEY as well, which would bill an
+      # API account instead of the subscription; never add it to the job.
+      launchd.agents.ccctl-ttsd = {
+        enable = true;
+        config = {
+          Label = "com.mp.ccctl.ttsd";
+          ProgramArguments = [
+            "/usr/bin/env"
+            "-u"
+            "ANTHROPIC_BASE_URL"
+            "-u"
+            "ANTHROPIC_AUTH_TOKEN"
+            "-u"
+            "ANTHROPIC_API_KEY"
+            cfg.daemon.ccctlPath
+            "ttsd"
+            "run"
+            "--check-deps"
+          ];
+          RunAtLoad = true;
+          KeepAlive.SuccessfulExit = false;
+          ThrottleInterval = 10;
+          EnvironmentVariables = lib.mkIf cfg.enable {
+            CCCTL_KOKORO_WORKER_BIN = "${kokoroWorker}/bin/kokoro-worker";
+            CCCTL_KOKORO_COREML = cfg.coreml.mode;
+          };
+          StandardOutPath = daemonLog;
+          StandardErrorPath = daemonLog;
+        };
       };
-    };
 
-    # Warn about storage requirements
-    warnings = [
-      "mp.kokoroTts: Adds ~1.85 GiB to Nix store (python312 + onnxruntime + ~345MB model)"
-    ];
-  };
+      # launchd opens the log file before the daemon starts, and it doesn't
+      # create the folder. Mode 0700 is what the daemon requires of it.
+      home.activation.createCcctlTtsdDir =
+        lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ]
+          ''
+            run mkdir -p -m 0700 ${lib.escapeShellArg ttsDir}
+          '';
+    })
+  ];
 }

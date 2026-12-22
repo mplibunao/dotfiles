@@ -78,11 +78,11 @@ To check this list against the code, search `modules/` and `home/` for `force = 
 
 ### LaunchAgent plists
 
-launchd reads `~/Library/LaunchAgents` at login, which can be before the `/nix/store` volume mounts. At that login, a plist that links into the store can fail to load, and so can a program that runs from the store before the volume mounts. Each of the five LaunchAgents below has a regular plist outside the store, and its program starts only after `/bin/wait4path /nix/store` returns. `wait4path` is a macOS command that returns once the path exists.
+launchd reads `~/Library/LaunchAgents` at login, which can be before the `/nix/store` volume mounts. At that login, a plist that links into the store can fail to load, and so can a program that runs from the store before the volume mounts. Each of the six LaunchAgents below has a regular plist outside the store, and its program starts only after `/bin/wait4path /nix/store` returns. `wait4path` is a macOS command that returns once the path exists.
 
 | Agents | Plist installed by |
 |--------|--------------------|
-| `com.mp.cli-proxy-env`, `org.nix-community.home.aerospace` | Home Manager's `launchd.agents`, which writes the regular file and adds the wait |
+| `com.mp.cli-proxy-env`, `com.mp.ccctl.ttsd`, `org.nix-community.home.aerospace` | Home Manager's `launchd.agents`, which writes the regular file and adds the wait |
 | `com.mp.cli-proxy-api`, `com.mp.cli-proxy-dashboard`, `com.mp.executor` | An activation entry in each module, described below |
 
 `launchd.agents` reloads an agent whose plist changed, which would restart a running Executor and start a stopped one. Because of that, the modules in the second row load their own jobs and use [`modules/launch-agent-file.nix`](../../modules/launch-agent-file.nix) only for the plist:
@@ -91,8 +91,6 @@ launchd reads `~/Library/LaunchAgents` at login, which can be before the `/nix/s
 - Each module's install entry copies the plist to `~/Library/LaunchAgents/<label>.plist` with mode `0444`. It replaces a link, such as the store link an older generation made, or a file whose content differs, and leaves a file whose content already matches. The entry runs between Home Manager's `linkGeneration` and `onFilesChange` steps, before any of the three loaders, so a loader that fails the switch can't leave a plist unwritten.
 - Each module's loader then loads the job. The proxies reload a job whose plist changed ([CLIProxyAPI runbook](runbooks/cli-proxy-api.md#switch)). Executor's loader bootstraps a job that launchd doesn't have. It never restarts or starts a loaded job. When the job needs one of those, the switch prints the commands to run. A later switch has no record that the definition changed, so keep the printed commands until you restart Executor ([`modules/executor/launch-agent.nix`](../../modules/executor/launch-agent.nix)).
 - Setting a module's `enable` option to `false` makes the next switch boot the job out and remove the plist.
-
-[`modules/kokoro-tts/default.nix`](../../modules/kokoro-tts/default.nix) is off on this host and still maps its plist with `home.file`.
 
 If one of the three agents in the second row isn't loaded after a reboot, follow [A LaunchAgent is missing after a reboot](troubleshooting.md#a-launchagent-is-missing-after-a-reboot).
 
