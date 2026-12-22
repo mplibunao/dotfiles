@@ -71,16 +71,18 @@ sudo darwin-rebuild switch --flake .#m5-mbp
 
 Activates the new configuration. It needs `sudo` and my approval, given in one of the two ways [`AGENTS.md`](../../AGENTS.md#rules) describes. [Operations](operations.md) covers updates and rollback.
 
-Once the checks [before switching](#before-switching) pass, an agent whose harness has a private password prompt opens one and runs the switch itself. The prompt says which command the password is for and which commit was built, and it blocks the agent until I answer. In T3 Code the prompt is the `request_secret` tool with file delivery, and the switch runs as:
+An agent whose harness has a private password prompt opens one at the start of the work and runs the switch itself once the checks [before switching](#before-switching) pass. In T3 Code the prompt is the `request_secret` tool with file delivery, and the switch runs as:
 
 ```sh
 sudo -k
 sudo -S -p '' darwin-rebuild switch --flake "$flake" < "$file"
 ```
 
-`$flake` is the absolute flake path of the checkout that was built and compared, such as `/Users/mp/Projects/personal/dotfiles#m5-mbp`, and `$file` is the file the prompt delivered the password in. `sudo -k` drops a cached login first, so `sudo` reads the password itself and the switch doesn't receive it. The agent passes the file to `sudo` on standard input and never reads or prints it. If the harness left the file on disk, the agent deletes it after the command, whether the command succeeded or failed.
+`$flake` is the absolute flake path of the checkout that was built and compared, such as `/Users/mp/Projects/personal/dotfiles#m5-mbp`, and `$file` is the file the prompt delivered the password in. `sudo -k` drops a cached login first, so `sudo` reads the password itself and the switch doesn't receive it. The agent passes the file to `sudo` on standard input and never reads or prints it.
 
-Where the harness has no private prompt, the agent waits for me to say "apply", "switch", or "go ahead and switch", then gives me the exact switch command to run.
+A run that will need a switch asks before it starts work, while I am still there. The prompt says that the password is asked ahead of time, which run it is for, and which changes the run will switch. The agent checks the password at once (`sudo -k`, then `sudo -S -p '' -v < "$file"`, then `sudo -k`), so a typing mistake shows while I can fix it. It leaves the file where the harness put it, passes it to `sudo` only on standard input, and deletes it after the run's last switch or when the run ends, whichever comes first. Each switch still waits for the checks before switching.
+
+Where the harness has no private prompt, the agent asks me at the start of the work to say "apply", "switch", or "go ahead and switch". Once the checks pass, it gives me the exact switch command to run.
 
 ## Switching from a branch
 
@@ -93,7 +95,7 @@ Where the harness has no private prompt, the agent waits for me to say "apply", 
 
 Use one absolute flake path for the build and the switch, and compare the `result` that build wrote, so all three act on the same checkout. `.#m5-mbp` depends on the current directory, and so does `nix-verify` unless `--nix-root` names a checkout ([level 1](#level-1-format-and-lint)).
 
-Home Manager links the Fish functions and `scripts/` to the live checkout ([ADR-019](../decisions/019-store-managed-file-mappings-by-default.md)). Checking out a branch there makes its versions of those files live at once, before any switch, and a rollback doesn't restore them. A branch that changes them can only be tested from the live checkout. Check it out there without asking me first, build, and open the password prompt straight away. Say in the prompt that the live checkout is on the branch. If I dismiss the prompt or don't answer it within ten minutes, put the live checkout back on the commit it was on.
+Home Manager links the Fish functions and `scripts/` to the live checkout ([ADR-019](../decisions/019-store-managed-file-mappings-by-default.md)). Checking out a branch there makes its versions of those files live at once, before any switch, and a rollback doesn't restore them. A branch that changes them can only be tested from the live checkout. Say in the prompt at the start of the work that the live checkout will be on the branch. After I approve, check it out there without asking me again, build, and switch once the checks pass. If the run ends without the switch, put the live checkout back on the commit it was on.
 
 ## Before switching
 

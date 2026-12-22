@@ -41,7 +41,7 @@ Identify the owner of every path from `type -a` and both fixed hints before chan
 
 <a id="opencode-activation"></a>
 
-## 2. Verify, then request activation approval
+## 2. Verify the change before activation
 
 Work from the root of the checkout that holds the change, because the commands here use paths relative to it. [Switching from a branch](../command-ladder.md#switching-from-a-branch) says what to check before you check out a branch in the live checkout. First inspect the OpenCode lock node:
 
@@ -227,7 +227,7 @@ The source URL continues to name the configured OpenCode version tag until it is
 4. Empty `nodeModulesHashes` in `packages/opencode/default.nix` and build. If the build fails with a hash mismatch for `opencode-node_modules`, add the reported `got:` hash for that platform and build again ([ADR-025](../../decisions/025-opencode-node-modules-hash-override.md)).
 5. Review `flake.lock`, build, run the level 3 dry run, and recheck collisions.
 6. Stop OpenCode's background service with `opencode service stop` while the old version is still installed. Commands such as `opencode run` and `opencode auth list` start that service and leave it running. The new version's commands fail with `Managed service port ... is already in use` while an old-version service listens on that port. `opencode acp` starts a private server and isn't affected.
-7. Obtain explicit approval before activation.
+7. Activate, under the approval given at the start of the work.
 8. After activation, rerun RepoPrompt Test Connection and one direct `agent_run` smoke test.
 
 After any RepoPrompt CE cask upgrade, perform the same UI and direct MCP revalidation even when the OpenCode pin did not change.
@@ -236,7 +236,7 @@ After any RepoPrompt CE cask upgrade, perform the same UI and direct MCP revalid
 
 ### Rollback limits
 
-With separate explicit approval, the operator may run:
+With explicit approval, the operator may run:
 
 ```bash
 sudo darwin-rebuild switch --rollback
