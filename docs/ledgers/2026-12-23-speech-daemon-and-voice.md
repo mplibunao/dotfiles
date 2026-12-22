@@ -7,7 +7,7 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
 | 1. The speech daemon runs as a login service (plan slice 2) | done | pair · Dotfiles 1/3: speech daemon login service | `Start the ccctl speech daemon at login` |
-| 2. `terminal-notifier`, `starship` and `whisper-cpp` come from the primary pin (plan slice 8) | pending | | |
+| 2. `terminal-notifier`, `starship` and `whisper-cpp` come from the primary pin (plan slice 8) | done | engineer · Dotfiles 2/3: packages from the primary pin | `Take terminal-notifier, starship and whisper-cpp from the primary pin` |
 | 3. The Qwen voice worker and its model are Nix packages (plan slice 7) | done | pair · Dotfiles 3/3: Qwen voice worker and model as Nix packages | `Package the Qwen voice worker and its model with Nix` |
 | 4. One approval covers the switches of a piece of work, and it is asked at the start | pending | | |
 
@@ -27,6 +27,17 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 - Evidence: `nix flake check --no-build --all-systems` passes and the host evaluates. `darwin-rebuild build` succeeds, and the comparison with the live system adds only the job's plist. The level 3 dry run prints the folder creation and the plist install. The rendered plist passes `plutil -lint`.
 - Known limit: when `~/.claude/scripts/ccctl` is missing, as on a new Mac before claude-toolkit's `setup.sh` has run, launchd retries every 10 seconds until it exists.
 - After the switch: the daemon that was started by hand in a tmux session must stop, or the job fails every 10 seconds because the socket is taken.
+
+## 2. `terminal-notifier`, `starship` and `whisper-cpp` come from the primary pin
+
+- Decision: the overlay in `hosts/m5-mbp/configuration.nix` that took the three packages from the `nixpkgs-pre2611` input is removed, with the `specialArgs` entry that carried that input to the host. The input itself stays in `flake.nix`, because Hunk still follows it. Source: approved plan, slice 8.
+- Decision: the item had no refactor review. The change deletes 27 lines and rewrites two comments, so it adds no structure to simplify. Source: orchestrator judgment.
+- Evidence: all three packages come from `cache.nixos.org` as `arm64` builds, so no link step runs on this Mac. `nix flake check --no-build --all-systems` passes and the host evaluates. `darwin-rebuild build` succeeds, and the level 3 dry run and level 1 pass.
+- Evidence: the comparison with the live system shows `terminal-notifier` 2.0.0 to 3.1.0, `whisper-cpp` 1.8.4 to 1.9.5, and a newer `starship`, 1.27.0. It adds `llama-cpp` 1.1.0 (31.2 MiB), which `whisper-cpp` 1.9.5 depends on. The only removals are older second copies of `bash`, `gettext`, `libiconv`, `libunistring`, `openssl`, `pcre2`, `sdl2-compat` and `sdl3`, each of which stays at its newer version.
+- Evidence: the three tools, run from the build's store paths before the switch. `starship prompt` exits 0 with this repository's `starship.toml`. `whisper-cli` loads `ggml-large-v3-turbo.bin` on Metal and transcribes a test file. `terminal-notifier` 3.1.0 accepts the six options `ccctl` passes and returns in 0.07 seconds, and a second notification in the same group replaces the first. macOS asked for no permission, because 3.1.0 keeps the bundle ID of 2.0.0.
+- Review finding, fixed: `docs/architecture/hosts.md` still told the reader to keep `specialArgs`, and a comment in `packages/cli-proxy-api/default.nix` pointed at the deleted overlay comment.
+- Not verified before the switch: that a click on a banner runs its command. The check needs a click, and macOS knows two copies of the app under one bundle ID until the 2.0.0 store path is collected.
+- Deferred: the comment in `packages/cli-proxy-api/default.nix` dates the nixpkgs pin to 2026-07-11, and the lock file's pin is from 2026-11-30. ADR-026 still says that this Mac's linker crashes, and the retry in `docs/investigations/2026-12-21-kokoro-linker-retry.md` linked without a crash. Neither is part of this item.
 
 ## 3. The Qwen voice worker and its model are Nix packages
 
