@@ -57,7 +57,7 @@ nix path-info -rsSh ./result | grep -i opencode
 
 Then run the ladder's [level 3 dry run](../command-ladder.md#level-3-home-manager-dry-run) and record its output.
 
-Review formatter changes, the OpenCode lock node, the built closure, and collision checks. Only after these checks, including the dry run, pass and the user approves the switch, run the [level 4 apply](../command-ladder.md#level-4-apply) from that checkout. Authentication starts only after this approved activation exposes the pinned CLI.
+Review formatter changes, the OpenCode lock node, the built closure, and collision checks. Only after these checks, including the dry run, pass, run the [level 4 apply](../command-ladder.md#level-4-apply) from that checkout. Authentication starts only after this approved activation exposes the pinned CLI.
 
 <a id="opencode-executable-verification"></a>
 

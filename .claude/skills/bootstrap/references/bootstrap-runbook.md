@@ -337,7 +337,7 @@ Check that the machine is Apple Silicon (see [Architecture Check](#architecture-
 ### Home Manager collision errors
 If activation stops because a file is in the way, follow ["file is in the way"](../../../../docs/architecture/troubleshooting.md#file-is-in-the-way) in the troubleshooting doc. Home Manager already moves most conflicting files aside by itself.
 
-Then run the switch that failed again. A retry runs as [level 4 of the command ladder](../../../../docs/architecture/command-ladder.md#level-4-apply) describes. On the first switch, that's the `nix run` command from Phase 5's Apply step. After that, it's the [level 4 command](../../../../docs/architecture/command-ladder.md#level-4-apply).
+Then run the switch that failed again, as [level 4 of the command ladder](../../../../docs/architecture/command-ladder.md#level-4-apply) describes. On the first switch, that's the `nix run` command from Phase 5's Apply step. After that, it's the [level 4 command](../../../../docs/architecture/command-ladder.md#level-4-apply).
 
 ### Neovim validation fails
 

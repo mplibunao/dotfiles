@@ -1,6 +1,6 @@
 # Command ladder
 
-How to check a change before it reaches the live system. Every change follows the same order: edit the Nix files, evaluate, build and compare the build with the live system, and then propose the apply step. Stop at the build or the level 3 dry run unless I approve the switch (level 4). [`AGENTS.md`](../../AGENTS.md) states how I approve a switch, the rule to switch a change from its branch before the merge, and the rule to stage new files first.
+How to check a change before it reaches the live system. Every change follows the same order: edit the Nix files, evaluate, build and compare the build with the live system, and then, if I approved a switch for the work, apply it. Stop at the build or the level 3 dry run unless I approve the switch (level 4). [`AGENTS.md`](../../AGENTS.md) states how I approve a switch, the rule to switch a change from its branch before the merge, and the rule to stage new files first.
 
 Run the commands from the repository root. `nix-verify` runs levels 0 to 2 by default, `--to 3` adds the level 3 dry run, and it never runs level 4. It takes the host from `hostname -s` unless you pass `--host`. This Mac's own host name isn't `m5-mbp`, so always pass `--host m5-mbp`. `nix-ops` has the same default. [Level 1](#level-1-format-and-lint) says which checkout they work on and why the examples pass `--nix-root "$PWD"`.
 
@@ -71,7 +71,7 @@ sudo darwin-rebuild switch --flake .#m5-mbp
 
 Activates the new configuration. It needs `sudo` and my approval, given in one of the two ways [`AGENTS.md`](../../AGENTS.md#rules) describes. [Operations](operations.md) covers updates and rollback.
 
-An agent whose harness has a private password prompt opens one at the start of the work and runs the switch itself once the checks [before switching](#before-switching) pass. In T3 Code the prompt is the `request_secret` tool with file delivery, and the switch runs as:
+An agent whose harness has a private password prompt runs the switch itself once the checks [before switching](#before-switching) pass. In T3 Code the prompt is the `request_secret` tool with file delivery, and the switch runs as:
 
 ```sh
 sudo -k
@@ -82,7 +82,7 @@ sudo -S -p '' darwin-rebuild switch --flake "$flake" < "$file"
 
 A run that will need a switch asks before it starts work, while I am still there. The prompt says that the password is asked ahead of time, which run it is for, and which changes the run will switch. The agent checks the password at once (`sudo -k`, then `sudo -S -p '' -v < "$file"`, then `sudo -k`), so a typing mistake shows while I can fix it. It leaves the file where the harness put it, passes it to `sudo` only on standard input, and deletes it after the run's last switch or when the run ends, whichever comes first. Each switch still waits for the checks before switching.
 
-Where the harness has no private prompt, the agent asks me at the start of the work to say "apply", "switch", or "go ahead and switch". Once the checks pass, it gives me the exact switch command to run.
+Where the harness has no private prompt, a run that will need a switch asks me before it starts work to say "apply", "switch", or "go ahead and switch". Once the checks pass, it gives me the exact switch command to run.
 
 ## Switching from a branch
 

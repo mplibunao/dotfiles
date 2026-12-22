@@ -2,7 +2,7 @@
 
 Evidence from 2026-12-21, on host `m5-mbp`: a MacBook Pro with the Apple M5 chip (`arm64`) on macOS 27.3 (build 26C62).
 
-Kokoro-82M is a small local text-to-speech model. [`modules/kokoro-tts`](../../modules/kokoro-tts/default.nix) installed a voice worker for it: a Python program that runs the model's ONNX build on onnxruntime for the speech daemon of `ccctl`, a command-line tool in my claude-toolkit repository. In July the Nix linker ended every local link step on this Mac with `Trace/BPT trap: 5`. The crash is recorded in [the Hunk follow-up investigation](2026-07-26-hunk-issue-534-follow-up.md), and nixpkgs issues 540408, 540426 and 540682 report it on macOS 26. It kept the worker turned off, because its Python packages, onnxruntime above all, had to compile and link locally. The probe asked whether that crash still happens.
+Kokoro-82M is a small local text-to-speech model. At commit `44184c3`, [`modules/kokoro-tts`](../../modules/kokoro-tts/default.nix) installed a voice worker for it: a Python program that runs the model's ONNX build on onnxruntime for the speech daemon of `ccctl`, a command-line tool in my claude-toolkit repository. In July the Nix linker ended every local link step on this Mac with `Trace/BPT trap: 5`. The crash is recorded in [the Hunk follow-up investigation](2026-07-26-hunk-issue-534-follow-up.md), and nixpkgs issues 540408, 540426 and 540682 report it on macOS 26. It kept the worker turned off, because its Python packages, onnxruntime above all, had to compile and link locally. The module now installs a Qwen3-TTS worker instead ([run ledger](../ledgers/2026-12-23-speech-daemon-and-voice.md)). The probe asked whether that crash still happens.
 
 ## Results
 
