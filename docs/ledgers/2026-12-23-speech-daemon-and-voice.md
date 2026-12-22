@@ -9,7 +9,7 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 | 1. The speech daemon runs as a login service (plan slice 2) | done | pair · Dotfiles 1/3: speech daemon login service | `Start the ccctl speech daemon at login` |
 | 2. `terminal-notifier`, `starship` and `whisper-cpp` come from the primary pin (plan slice 8) | done | engineer · Dotfiles 2/3: packages from the primary pin | `Take terminal-notifier, starship and whisper-cpp from the primary pin` |
 | 3. The Qwen voice worker and its model are Nix packages (plan slice 7) | done | pair · Dotfiles 3/3: Qwen voice worker and model as Nix packages | `Package the Qwen voice worker and its model with Nix` |
-| 4. One approval covers the switches of a piece of work, and it is asked at the start | pending | | |
+| 4. One approval covers the switches of a piece of work, and it is asked at the start | done | engineer · Dotfiles 2/3: packages from the primary pin (same session) | `Ask for switch approval at the start of the work` |
 
 ## Run decisions
 
@@ -54,3 +54,12 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 - Known limit: the first start of the worker after a new build or a macOS update took 32.8 seconds while Metal compiled its kernels, and the daemon waits 20 seconds for `ready`. That one line goes to `say`. Later starts took 2.4 to 4.7 seconds.
 - Not verified: a cold download of the two weight files, playback through the speakers, which the checks excluded on purpose, and the job as launchd starts it. The last two need the switch.
 - Rollback: set the provider to `say` first, with `ccctl tts provider set say`, because that setting is stored outside Nix.
+
+## 4. One approval covers the switches of a piece of work, and it is asked at the start
+
+- Decision: the first rule in `AGENTS.md` and a new paragraph in level 4 of `docs/architecture/command-ladder.md` carry the wording the user approved. The password prompt opens at the start of a piece of work, and the approval covers that work's switches, retries and rollbacks. Before, one approval covered one attempt of one build, so a run that nobody watched stopped at the switch. Source: user.
+- Decision: the passages that still described the old timing were changed to agree. They are two sentences in level 4, the paragraph about testing from the live checkout in "Switching from a branch", the retry sentence in `.claude/skills/bootstrap/references/bootstrap-runbook.md`, and three lines in `docs/architecture/runbooks/opencode-repoprompt.md`. The ten-minute limit for an unanswered prompt is removed, because the live checkout now changes only after the approval. Source: implementing agent's wording, checked by a review.
+- Decision: the item had no refactor review, because it changes prose only. Source: orchestrator judgment.
+- Evidence: every Markdown link in the repository still resolves, apart from the template placeholder in the ADR index, which was broken before. A search found no other passage that tells an agent to ask right before the switch or again before a retry.
+- Deferred: two points in the approved wording that the review raised, left as written. The password file is deleted "after the run's last switch", and a run knows which switch was its last only once the checks after it pass. A rollback builds nothing, so "its own build and comparison" names no check for it.
+- Deferred: "Switching from a branch" does not say what to do with the live checkout after a switch from it fails or is rolled back. The older text did not say either.
