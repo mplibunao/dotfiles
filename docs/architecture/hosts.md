@@ -17,7 +17,7 @@ A host is one Mac's nix-darwin configuration: a folder in `hosts/` and a `darwin
    - `nixpkgs.hostPlatform` matches the machine: `aarch64-darwin` on Apple Silicon. [Cross-platform](cross-platform.md#current-scope) says what an Intel Mac would need besides `x86_64-darwin`.
    - `nix.enable = false`. Determinate Nix owns the Nix installation, and nix-darwin's `nix.*` options would conflict with it.
 
-3. Copy the `darwinConfigurations."m5-mbp"` entry in [`flake.nix`](../../flake.nix) next to the original. In the copy, change the attribute name to `<new-hostname>` and the module path to `./hosts/<new-hostname>/configuration.nix`, and set `system` to the same value as `nixpkgs.hostPlatform`. Keep the `specialArgs` and `home-manager.extraSpecialArgs` as they are.
+3. Copy the `darwinConfigurations."m5-mbp"` entry in [`flake.nix`](../../flake.nix) next to the original. In the copy, change the attribute name to `<new-hostname>` and the module path to `./hosts/<new-hostname>/configuration.nix`, and set `system` to the same value as `nixpkgs.hostPlatform`. Keep `home-manager.extraSpecialArgs` as it is.
 
 4. Stage the new folder:
 

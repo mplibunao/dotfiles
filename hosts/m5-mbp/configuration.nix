@@ -1,7 +1,6 @@
 {
   lib,
   pkgs,
-  nixpkgs-pre2611,
   ...
 }:
 
@@ -13,23 +12,6 @@
 
   nixpkgs = {
     hostPlatform = "aarch64-darwin";
-
-    overlays = [
-      # Native packages from the pre-26.11 pin: current unstable's cctools ld
-      # crashes (Trace/BPT trap 5) on every local link step on this machine,
-      # and the rev is too fresh for Hydra aarch64-darwin cache hits, so any
-      # uncached native package fails to build. The old rev's builds are
-      # already in this machine's store.
-      # TODO: Remove once the cctools ld crash is fixed or Hydra caches the
-      # pinned rev.
-      (_final: prev: {
-        inherit (nixpkgs-pre2611.legacyPackages.${prev.stdenv.hostPlatform.system})
-          terminal-notifier
-          whisper-cpp
-          starship
-          ;
-      })
-    ];
 
     # Allow specific unfree packages
     config.allowUnfreePredicate =
