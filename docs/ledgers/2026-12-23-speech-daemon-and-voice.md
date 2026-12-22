@@ -2,7 +2,7 @@
 
 Request: the dotfiles slices (2, 7 and 8) of the speech notifications plan in the claude-toolkit repository · Plan: `2026-12-21-speech-notifications-kokoro-retry.md`, under `docs/exec-plans/` in that repository
 
-The run installs the `ccctl` speech daemon as a login service, packages the Qwen voice worker and its model with Nix, and takes `terminal-notifier`, `starship` and `whisper-cpp` from the primary nixpkgs pin. All three are applied in one switch. The run also records the changed approval rule for switches.
+The run installs the `ccctl` speech daemon as a login service, packages the Qwen voice worker and its model with Nix, and takes `terminal-notifier`, `starship` and `whisper-cpp` from the primary nixpkgs pin. All three are applied in one switch, whose result is under [The switch](#the-switch). The run also records the changed approval rule for switches.
 
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
@@ -63,3 +63,13 @@ The run installs the `ccctl` speech daemon as a login service, packages the Qwen
 - Evidence: every Markdown link in the repository still resolves, apart from the template placeholder in the ADR index, which was broken before. A search found no other passage that tells an agent to ask right before the switch or again before a retry.
 - Deferred: two points in the approved wording that the review raised, left as written. The password file is deleted "after the run's last switch", and a run knows which switch was its last only once the checks after it pass. A rollback builds nothing, so "its own build and comparison" names no check for it.
 - Deferred: "Switching from a branch" does not say what to do with the live checkout after a switch from it fails or is rolled back. The older text did not say either.
+
+## The switch
+
+- Evidence: one switch ran from this branch, at the commit before this entry, after the checks before switching passed on that commit: the flake check, the host evaluation, the build, the level 3 dry run and level 1. The comparison with the live system showed the additions and version changes that items 1 to 3 record, and removed only the older second copies that item 2 lists. `hosts/m5-mbp/homebrew.nix` is unchanged on the branch. The switch added four commands to the `PATH` and removed none: `kokoro-say`, `kokoro-worker`, and `parakeet-cli` and `parakeet-quantize` from `whisper-cpp` 1.9.5.
+- Evidence: the login service. `~/Library/LaunchAgents/com.mp.ccctl.ttsd.plist` is a regular file that passes `plutil -lint`. While the daemon that had been started by hand still held the socket, the job exited with "A daemon is already listening" and launchd retried. Once that daemon was shut down, the job's next start took the socket within 8 seconds, and the job's process ID is the one the daemon reports.
+- Evidence: the daemon's environment has no `ANTHROPIC_` variable. Its only `CCCTL_` variable is `CCCTL_KOKORO_WORKER_BIN`, which points at the worker in the Nix store. `ccctl tts summarizer test`, which uses the daemon's own runner, returned a summary from the model in 1.8 seconds.
+- Evidence: the installed worker, started from the `PATH` with a private temporary folder, reported `ready` after 6.0 seconds, which is inside the 20 seconds the daemon waits.
+- Evidence: `terminal-notifier` 3.1.0, `starship` 1.27.0 and `whisper-cli` 1.9.5 on the `PATH` are `arm64` builds, and `starship prompt` exits 0 from Fish. Before the switch, the user clicked a notification that 3.1.0 had sent, and the click ran its command. That was the one check item 2 could not make.
+- Not verified: a line spoken through the speakers by the service, because the run played no sound. The session coming to the front after a click on a real `ccctl` notification. The service starting by itself after a login or a restart of the Mac.
+- Decision: the password file was deleted after this switch, as the run's last. A rollback would ask for the password again. Source: `docs/architecture/command-ladder.md`, level 4.
