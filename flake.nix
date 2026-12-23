@@ -14,13 +14,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Last pre-26.11 nixpkgs this flake used. Kept for two consumers that
-    # break on current unstable: hunk (its flake-parts/treefmt outputs
-    # evaluate for x86_64-darwin, which nixpkgs >= 26.11 rejects outright)
-    # and the terminal-notifier overlay (cctools ld crashes linking it on
-    # fresh unstable revs Hydra has not cached yet).
-    # TODO: Drop once hunk upstream stops evaluating x86_64-darwin and
-    # terminal-notifier builds (or is cached) on current unstable.
+    # Last pre-26.11 nixpkgs this flake used. Hunk follows it because Hunk's
+    # flake-parts/treefmt outputs evaluate for x86_64-darwin, which nixpkgs
+    # >= 26.11 rejects outright.
+    # TODO: Drop once hunk upstream stops evaluating x86_64-darwin.
     nixpkgs-pre2611.url = "github:NixOS/nixpkgs/456e8a9468b9d46bd8c9524425026c00745bc4d2";
 
     hunk = {
@@ -38,7 +35,6 @@
       home-manager,
       hunk,
       nixpkgs,
-      nixpkgs-pre2611,
       opencode,
       ...
     }:
@@ -64,7 +60,6 @@
 
       darwinConfigurations."m5-mbp" = darwin.lib.darwinSystem {
         system = "aarch64-darwin";
-        specialArgs = { inherit nixpkgs-pre2611; };
         modules = [
           ./hosts/m5-mbp/configuration.nix
           home-manager.darwinModules.home-manager
