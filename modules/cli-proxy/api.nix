@@ -70,10 +70,11 @@ let
   # clients older than their minimum version. The proxy passes a client's own
   # fingerprint through only when its version, package version and runtime
   # version all equal these values, and sends these values for every other
-  # client. They were measured from Claude Code 2.1.321, which is also v8.1.21's
-  # built-in default. The built-in default changes only with a proxy release,
-  # so editing these values lets a newer Claude Code's fingerprint take effect
-  # without waiting for one; the runbook says how to measure it.
+  # client. They were measured from Claude Code 2.1.358, which is newer than
+  # v8.1.38's built-in default of 2.1.354. The built-in default changes only
+  # with a proxy release, so editing these values lets a newer Claude Code's
+  # fingerprint take effect without waiting for one; the runbook says how to
+  # measure it.
   configText = ''
     config-version: 8
     server:
@@ -95,7 +96,7 @@ let
     upstream:
       claude:
         header-defaults:
-          user-agent: "claude-cli/2.1.321 (external, cli)"
+          user-agent: "claude-cli/2.1.358 (external, cli)"
           package-version: "0.128.0"
           runtime-version: "v26.12.1"
   '';
