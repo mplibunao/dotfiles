@@ -46,6 +46,7 @@ let
   cfg = config.mp.cliProxyApi;
   key = import ./management-key.nix { inherit lib; };
   loadAgent = import ./launch-agent.nix { inherit lib; };
+  launchAgentFile = import ../launch-agent-file.nix { inherit lib; };
 
   label = "com.mp.cli-proxy-api";
   home = config.home.homeDirectory;
@@ -174,9 +175,7 @@ let
     StandardErrorPath = "${logDir}/cli-proxy-api.err.log";
   };
 
-  launchAgentPlist = pkgs.writeText "${label}.plist" (
-    lib.generators.toPlist { escape = true; } plistAttrs
-  );
+  launchAgentPlist = pkgs.writeText "${label}.plist" (launchAgentFile.plistText plistAttrs);
 in
 {
   options.mp.cliProxyApi = {
@@ -213,95 +212,109 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = cfg.host == "127.0.0.1" || cfg.host == "localhost";
-        message = "mp.cliProxyApi.host must be 127.0.0.1 or localhost.";
-      }
-      {
-        assertion = lib.hasPrefix "/" cfg.secretsFile && !lib.hasInfix "/nix/store/" cfg.secretsFile;
-        message = "mp.cliProxyApi.secretsFile must be an absolute path outside the Nix store.";
-      }
-      # claude-proxy-route and claude-launch run from working checkouts and
-      # hardcode the route setting's path and the proxy URL, so the env agent
-      # must read and publish the same values.
-      {
-        assertion = logDir == "${home}/.local/state/cli-proxy-api";
-        message = "mp.cliProxyApi: claude-proxy-route and claude-launch read the route setting from ~/.local/state/cli-proxy-api, so xdg.stateHome must be ~/.local/state.";
-      }
-      {
-        assertion = cfg.host == "127.0.0.1" && cfg.port == 8317;
-        message = "mp.cliProxyApi: claude-proxy-route and claude-launch expect the proxy at http://127.0.0.1:8317, so host must be 127.0.0.1 and port 8317.";
-      }
-    ];
+  config = lib.mkMerge [
+    (lib.mkIf (!cfg.enable) {
+      home.activation.removeCliProxyApiAgent = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+        launchAgentFile.unloadAndRemove { inherit label plistPath; }
+      );
+    })
+    (lib.mkIf cfg.enable {
+      assertions = [
+        {
+          assertion = cfg.host == "127.0.0.1" || cfg.host == "localhost";
+          message = "mp.cliProxyApi.host must be 127.0.0.1 or localhost.";
+        }
+        {
+          assertion = lib.hasPrefix "/" cfg.secretsFile && !lib.hasInfix "/nix/store/" cfg.secretsFile;
+          message = "mp.cliProxyApi.secretsFile must be an absolute path outside the Nix store.";
+        }
+        # claude-proxy-route and claude-launch run from working checkouts and
+        # hardcode the route setting's path and the proxy URL, so the env agent
+        # must read and publish the same values.
+        {
+          assertion = logDir == "${home}/.local/state/cli-proxy-api";
+          message = "mp.cliProxyApi: claude-proxy-route and claude-launch read the route setting from ~/.local/state/cli-proxy-api, so xdg.stateHome must be ~/.local/state.";
+        }
+        {
+          assertion = cfg.host == "127.0.0.1" && cfg.port == 8317;
+          message = "mp.cliProxyApi: claude-proxy-route and claude-launch expect the proxy at http://127.0.0.1:8317, so host must be 127.0.0.1 and port 8317.";
+        }
+      ];
 
-    # Home Manager's setupLaunchAgents bootstraps this on switch (which runs
-    # it once) and removes it if the option goes away. RunAtLoad runs it again
-    # at every login. KeepAlive stays off: it sets the variables and exits.
-    # claude-proxy-route re-runs it with `launchctl kickstart`.
-    # ThrottleInterval = 1 keeps launchd from holding a second kickstart in a
-    # row for its default 10 seconds.
-    launchd.agents.cli-proxy-env = {
-      enable = true;
-      config = {
-        Label = envLabel;
-        ProgramArguments = [ "${envScript}/bin/cli-proxy-env-launch" ];
-        RunAtLoad = true;
-        ThrottleInterval = 1;
-        Umask = 63;
-        StandardOutPath = "${logDir}/cli-proxy-env.out.log";
-        StandardErrorPath = "${logDir}/cli-proxy-env.err.log";
+      # Home Manager's setupLaunchAgents bootstraps this on switch (which runs
+      # it once) and removes it if the option goes away. RunAtLoad runs it again
+      # at every login. KeepAlive stays off: it sets the variables and exits.
+      # claude-proxy-route re-runs it with `launchctl kickstart`.
+      # ThrottleInterval = 1 keeps launchd from holding a second kickstart in a
+      # row for its default 10 seconds.
+      launchd.agents.cli-proxy-env = {
+        enable = true;
+        config = {
+          Label = envLabel;
+          ProgramArguments = [ "${envScript}/bin/cli-proxy-env-launch" ];
+          RunAtLoad = true;
+          ThrottleInterval = 1;
+          Umask = 63;
+          StandardOutPath = "${logDir}/cli-proxy-env.out.log";
+          StandardErrorPath = "${logDir}/cli-proxy-env.err.log";
+        };
       };
-    };
 
-    xdg.configFile."cli-proxy-api/config.yaml".source = configFile;
+      xdg.configFile."cli-proxy-api/config.yaml".source = configFile;
 
-    home = {
-      packages = [ cfg.package ];
+      home = {
+        packages = [ cfg.package ];
 
-      file."Library/LaunchAgents/${label}.plist".source = launchAgentPlist;
-
-      activation = {
-        checkCliProxyApiRuntime = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
-          _cpa_probe="$(mktemp -d)"
-          if ! HOME="$_cpa_probe" ${lib.escapeShellArg "${cfg.package}/bin/cli-proxy-api"} --help >/dev/null; then
+        activation = {
+          checkCliProxyApiRuntime = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+            _cpa_probe="$(mktemp -d)"
+            if ! HOME="$_cpa_probe" ${lib.escapeShellArg "${cfg.package}/bin/cli-proxy-api"} --help >/dev/null; then
+              rm -rf "$_cpa_probe"
+              echo "mp.cliProxyApi: ${cfg.package}/bin/cli-proxy-api --help failed." >&2
+              exit 1
+            fi
             rm -rf "$_cpa_probe"
-            echo "mp.cliProxyApi: ${cfg.package}/bin/cli-proxy-api --help failed." >&2
-            exit 1
-          fi
-          rm -rf "$_cpa_probe"
-          ${key.readCommand "_cpa_management_key" cfg.secretsFile}
-          unset _cpa_management_key
-          ${key.readKeyCommand "CLIPROXY_CLIENT_KEY" "_cpa_client_key" cfg.secretsFile}
-          unset _cpa_client_key
-        '';
+            ${key.readCommand "_cpa_management_key" cfg.secretsFile}
+            unset _cpa_management_key
+            ${key.readKeyCommand "CLIPROXY_CLIENT_KEY" "_cpa_client_key" cfg.secretsFile}
+            unset _cpa_client_key
+          '';
 
-        # Before setupLaunchAgents so the env agent's log directory, which also
-        # holds the route setting, exists when launchd bootstraps it.
-        createCliProxyApiDirs = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
-          $DRY_RUN_CMD mkdir -p -m 0700 \
-            ${lib.escapeShellArg logDir} \
-            ${lib.escapeShellArg configDir} \
-            ${lib.escapeShellArg authDir}
-          $DRY_RUN_CMD chmod 0700 ${lib.escapeShellArg authDir}
-        '';
+          # Before setupLaunchAgents so the env agent's log directory, which also
+          # holds the route setting, exists when launchd bootstraps it.
+          createCliProxyApiDirs = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
+            $DRY_RUN_CMD mkdir -p -m 0700 \
+              ${lib.escapeShellArg logDir} \
+              ${lib.escapeShellArg configDir} \
+              ${lib.escapeShellArg authDir}
+            $DRY_RUN_CMD chmod 0700 ${lib.escapeShellArg authDir}
+          '';
 
-        loadCliProxyApiAgent =
-          lib.hm.dag.entryAfter
-            [
-              "linkGeneration"
-              "createCliProxyApiDirs"
-              "setupLaunchAgents"
-              "onFilesChange"
-            ]
-            (
-              loadAgent "cpa" {
-                inherit label plistPath logDir;
-                plistSource = launchAgentPlist;
-              }
-            );
+          # Before any loader, so a failed load cannot leave this plist
+          # missing at the next login. ../launch-agent-file.nix explains.
+          installCliProxyApiAgent = lib.hm.dag.entryBetween [ "onFilesChange" ] [ "linkGeneration" ] (
+            launchAgentFile.install {
+              inherit plistPath;
+              plistSource = launchAgentPlist;
+            }
+          );
+
+          loadCliProxyApiAgent =
+            lib.hm.dag.entryAfter
+              [
+                "installCliProxyApiAgent"
+                "createCliProxyApiDirs"
+                "setupLaunchAgents"
+                "onFilesChange"
+              ]
+              (
+                loadAgent "cpa" {
+                  inherit label plistPath logDir;
+                  plistSource = launchAgentPlist;
+                }
+              );
+        };
       };
-    };
-  };
+    })
+  ];
 }

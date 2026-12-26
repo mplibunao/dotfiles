@@ -1,14 +1,15 @@
-# launchd snippet shared by the CLIProxyAPI and dashboard modules.
+# launchd snippet shared by the CLIProxyAPI and dashboard modules. It loads or
+# reloads the job from the plist an earlier activation step installed
+# (../launch-agent-file.nix).
 #
 # launchd copies a job's definition at bootstrap and never rereads the plist,
 # so `kickstart -k` restarts the old definition. Home Manager's
-# setupLaunchAgents only reloads `launchd.agents`; these plists are plain
-# `home.file` entries.
+# setupLaunchAgents only reloads `launchd.agents`, which these jobs are not.
 #
 # The loaded plist's store path (it changes with the content) is recorded in
 # logDir, and only after the job has stayed up, so a failed load is retried by
 # the next switch. A previous-generation comparison is not a substitute: it
-# loses the change once one switch has swapped the symlink without reloading.
+# loses the change once one switch has replaced the plist without reloading.
 { lib }:
 prefix:
 {

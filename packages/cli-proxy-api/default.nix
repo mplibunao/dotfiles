@@ -3,8 +3,9 @@
 #
 # The flake's nixpkgs pin (2026-07-11) does not contain this package. Current
 # nixpkgs-unstable does, at 8.0.48, but installing it would mean either moving
-# the whole pin or compiling on m5-mbp, where cctools ld crashes on local links
-# (hosts/m5-mbp/configuration.nix). v8.1.15 also wants Go 1.26. The official
+# the whole pin or compiling on m5-mbp, where cctools ld crashed on local links
+# in July 2026 (docs/investigations/2026-12-21-kokoro-linker-retry.md).
+# v8.1.15 also wants Go 1.26. The official
 # release tarball is the same approach as packages/executor and packages/gh:
 # pinned bytes, no local link.
 #
