@@ -40,7 +40,7 @@ The management key and the client key are not in git and not in the Nix store. T
 ~/Projects/personal/dotfiles/scripts/cli-proxy-dashboard-setup init-client-key
 ```
 
-v8.1.15 accepts client keys only as `access.api-keys` (the old top-level `api-keys` list is that same field; `MANAGEMENT_PASSWORD` is only the management key), so the launch wrapper copies the store config to a mode-0600 runtime file and appends the client key there. The store symlink `~/.config/cli-proxy-api/config.yaml` stays free of keys. The runtime file is `~/.local/state/cli-proxy-api/runtime-config.yaml`, rebuilt on every start, so a management-API edit of it does not survive a restart. OAuth credentials live only under `~/.cli-proxy-api`.
+v8.1.38 accepts client keys only as `access.api-keys` (the old top-level `api-keys` list is that same field; `MANAGEMENT_PASSWORD` is only the management key), so the launch wrapper copies the store config to a mode-0600 runtime file and appends the client key there. The store symlink `~/.config/cli-proxy-api/config.yaml` stays free of keys. The runtime file is `~/.local/state/cli-proxy-api/runtime-config.yaml`, rebuilt on every start, so a management-API edit of it does not survive a restart. OAuth credentials live only under `~/.cli-proxy-api`.
 
 ### Dashboard checkout
 
@@ -296,7 +296,7 @@ upstream:
       runtime-version: "v26.12.1"
 ```
 
-The configured values replace the built-in ones for every request, even when they're older. The proxy passes a client's own fingerprint through only when all three values equal the configured ones. To measure, run a local listener that prints the request headers, and point a direct Claude Code at it with a placeholder key:
+The configured values replace the built-in ones for every request, even when they're older. The proxy passes a client's own fingerprint through only when all three values equal the configured ones. Update Claude Code first, and check that its version meets the model's minimum and is newer than the proxy's built-in version. To measure, run a local listener that prints the request headers, and point a direct Claude Code at it with a placeholder key:
 
 ```bash
 python3 -I -c '
@@ -320,6 +320,6 @@ The line that starts with `['claude-cli/` has the three values. `claude -p` send
 
 Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form.
 
-Read the release's built-in Claude Code version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`, since the release notes don't always announce a change to it, and update the version that [Claude Code fingerprint](#claude-code-fingerprint) names. If `api.nix` has a fingerprint override and the built-in version is at least the configured one, remove the override.
+Read the release's built-in Claude Code version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`. The release notes don't always announce a change to it. Update the version that [Claude Code fingerprint](#claude-code-fingerprint) names. If `api.nix` has a fingerprint override and the built-in version is at least the configured one, remove the override.
 
 Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.

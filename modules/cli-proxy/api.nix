@@ -15,7 +15,7 @@
 # MANAGEMENT_PASSWORD. allow-remote stays false, and the listener is loopback,
 # so that variable does not open the management API off-machine.
 #
-# Client keys are access.api-keys in v8.1.15. There is no environment
+# Client keys are access.api-keys in v8.1.38. There is no environment
 # variable for them. The store config stays free of keys. The launch wrapper
 # copies it to a mode-0600 runtime file and appends the client key from
 # CLIPROXY_CLIENT_KEY.

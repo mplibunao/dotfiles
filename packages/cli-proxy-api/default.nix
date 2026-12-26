@@ -1,13 +1,9 @@
 # CLIProxyAPI (https://github.com/router-for-me/CLIProxyAPI): local proxy for
 # OAuth-backed Claude, Codex, and other CLI subscriptions.
 #
-# The flake's nixpkgs pin (2026-07-11) does not contain this package. Current
-# nixpkgs-unstable does, at 8.0.48, but installing it would mean either moving
-# the whole pin or compiling on m5-mbp, where cctools ld crashed on local links
-# in July 2026 (docs/investigations/2026-12-21-kokoro-linker-retry.md).
-# v8.1.15 also wants Go 1.26. The official
-# release tarball is the same approach as packages/executor and packages/gh:
-# pinned bytes, no local link.
+# The official release tarball is the same approach as packages/executor and
+# packages/gh: pinned bytes, no local link. ADR-026 records why this package
+# doesn't come from nixpkgs or a source build.
 #
 # `targetSystem` selects the upstream archive. Building the aarch64-darwin
 # archive with a Linux stdenv only unpacks it, so a machine without a Darwin
