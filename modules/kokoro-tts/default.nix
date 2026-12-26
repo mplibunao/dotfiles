@@ -1,14 +1,24 @@
-# The ccctl speech daemon and its model voice
+# The ccctl speech daemon and its model voices
 #
 # mp.kokoroTts.daemon.enable runs the ccctl speech daemon (`ccctl ttsd run`)
 # as the LaunchAgent com.mp.ccctl.ttsd. Without a voice worker, macOS `say` is
 # its only voice.
 #
-# mp.kokoroTts.enable installs the Qwen3-TTS voice worker and `kokoro-say`, a
-# client of the daemon, and gives the daemon that worker. The worker runs the
-# model through mlx-audio on the GPU. The daemon starts it on the first line
-# it speaks and stops it after some idle minutes. It adds about 4 GiB to the
-# Nix store: 2.9 GiB of model and 1.1 GiB of Python packages.
+# `mp.kokoroTts.enable` installs two voice workers and `kokoro-say`, a client
+# of the daemon. When the daemon is enabled, the module gives it both workers'
+# paths. The installed ccctl uses Qwen3-TTS through its original command and
+# environment variable. It starts the worker on the first line that needs it
+# and stops it after some idle minutes. Both workers run their model on the
+# GPU:
+#
+# - `qwen-tts-worker` runs Qwen3-TTS through mlx-audio, in kokoro-worker.py.
+#   On this Mac it reached 11.9 GB of memory while generating a 14.6-second
+#   line.
+# - `kokoro-tts-worker` runs Kokoro through audio.cpp, in kokoro-tts-worker.py.
+#   On this Mac it reached about 1 GB of memory in the worker check.
+#
+# See `docs/architecture/storage.md` for the space the workers add to the
+# system closure.
 #
 # The option names say Kokoro to match the daemon's CCCTL_KOKORO_ variables.
 #
@@ -29,18 +39,49 @@ let
 
   qwenModel = pkgs.callPackage ../../packages/qwen3-tts-model { };
 
-  # The daemon passes the worker a short list of variables (HOME, PATH, the
-  # Hugging Face cache locations and its own CCCTL_KOKORO_ ones), so the
+  # The daemon passes a worker a short list of variables (HOME, PATH, the
+  # Hugging Face cache locations and its own CCCTL_KOKORO_ ones), so each
   # wrapper sets the rest itself. `-I` keeps PYTHONPATH and the user's site
   # packages out. The offline settings keep the Hugging Face libraries off the
   # network, because the model is a local folder.
+  qwenWorkerNamed =
+    name:
+    pkgs.writeShellApplication {
+      inherit name;
+      text = ''
+        export QWEN_TTS_MODEL_DIR=${qwenModel}
+        export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+        export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+        exec ${pythonEnv}/bin/python -I ${./kokoro-worker.py} "$@"
+      '';
+    };
+  qwenWorker = qwenWorkerNamed "qwen-tts-worker";
+
+  # The Qwen3-TTS worker's old name. ccctl builds that know only one voice
+  # worker look for this command and for CCCTL_KOKORO_WORKER_BIN. Remove both,
+  # and rename kokoro-worker.py, once the installed ccctl reads the two
+  # CCCTL_TTS_ variables.
+  oldQwenWorker = qwenWorkerNamed "kokoro-worker";
+
+  audioCpp = pkgs.callPackage ../../packages/audio-cpp { };
+  kokoroModel = pkgs.callPackage ../../packages/kokoro-tts-model { };
+
+  # The worker needs only Python's standard library, and pythonEnv already
+  # brings python3 into the store. The wrapper points the worker at the library,
+  # model and eSpeak data in the Nix store. It sets no Hugging Face offline
+  # variables.
+  #
+  # GGML_METAL_TENSOR_DISABLE skips the library's test for a Metal feature. On
+  # this Mac the test fails, so the library runs without the feature either way.
+  # The failed test would add two warnings to the daemon's log at each start.
   kokoroWorker = pkgs.writeShellApplication {
-    name = "kokoro-worker";
+    name = "kokoro-tts-worker";
     text = ''
-      export QWEN_TTS_MODEL_DIR=${qwenModel}
-      export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-      export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
-      exec ${pythonEnv}/bin/python -I ${./kokoro-worker.py} "$@"
+      export AUDIOCPP_LIBRARY=${audioCpp}/lib/libaudiocpp.dylib
+      export AUDIOCPP_ESPEAK_DATA=${audioCpp}/share/espeak-ng-data
+      export KOKORO_TTS_MODEL=${kokoroModel}
+      export GGML_METAL_TENSOR_DISABLE=1
+      exec ${lib.getExe pkgs.python3} -I ${./kokoro-tts-worker.py}
     '';
   };
 
@@ -83,7 +124,7 @@ let
 in
 {
   options.mp.kokoroTts = {
-    enable = lib.mkEnableOption "the Qwen3-TTS voice worker and kokoro-say";
+    enable = lib.mkEnableOption "the Qwen3-TTS and Kokoro voice workers and kokoro-say";
 
     daemon = {
       enable = lib.mkEnableOption "the ccctl speech daemon as a LaunchAgent started at login";
@@ -99,10 +140,12 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
-      # `ccctl doctor` looks for kokoro-worker in the per-user profile.
+      # `ccctl doctor` looks for `kokoro-worker` in the per-user profile.
       home.packages = [
         kokoroSay
+        qwenWorker
         kokoroWorker
+        oldQwenWorker
       ];
     })
 
@@ -149,7 +192,9 @@ in
           KeepAlive.SuccessfulExit = false;
           ThrottleInterval = 10;
           EnvironmentVariables = lib.mkIf cfg.enable {
-            CCCTL_KOKORO_WORKER_BIN = "${kokoroWorker}/bin/kokoro-worker";
+            CCCTL_TTS_QWEN_WORKER_BIN = lib.getExe qwenWorker;
+            CCCTL_TTS_KOKORO_WORKER_BIN = lib.getExe kokoroWorker;
+            CCCTL_KOKORO_WORKER_BIN = lib.getExe oldQwenWorker;
           };
           StandardOutPath = daemonLog;
           StandardErrorPath = daemonLog;
