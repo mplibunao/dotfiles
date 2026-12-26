@@ -6,11 +6,11 @@ The run packages the Kokoro voice model and a worker for it with Nix, next to th
 
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
-| 1. The Kokoro voice worker and its model are Nix packages | done | pair · Kokoro worker review | `Package the Kokoro voice worker and its model with Nix` |
+| 1. The Kokoro voice worker and its model are Nix packages | partial | pair · Kokoro worker review | `Package the Kokoro voice worker and its model with Nix` |
 
 ## Run decisions
 
-- Decision: the `sudo` password for the switch was asked through a private prompt during the run, and given. Source: user.
+- Decision: the `sudo` password for the switch was asked through a private prompt during the run, given, and checked at once. The run ended before the switch, so the password file was deleted, and the switch asks for the password again. Source: user, and `docs/architecture/command-ladder.md`, level 4.
 - Decision: the switch waits until the pull request `Update OpenCode, CLIProxyAPI, and gh` (#41) is merged and this branch contains it. The live system runs the branch of that pull request, so a switch from this branch alone would downgrade `cli-proxy-api`, `gh` and `opencode`. Source: orchestrator judgment.
 
 ## 1. The Kokoro voice worker and its model are Nix packages
@@ -27,5 +27,6 @@ The run packages the Kokoro voice model and a worker for it with Nix, next to th
 - Evidence: the worker's memory, as the macOS footprint, peaked at 1,049 MB.
 - Evidence: the system closure grows by 0.24 GiB over the build with Qwen3-TTS alone.
 - Evidence: a scratch build of this branch together with the branch of #41 removes and downgrades nothing against the live system, and adds only the worker packages. The two branches change no file in common.
+- Deferred: the switch from this branch, and after it the check that the speech daemon's job has the two new variables and that both commands are on the `PATH`.
 - Not verified: the speech daemon starting the Kokoro worker, which needs a `ccctl` build that reads `CCCTL_TTS_KOKORO_WORKER_BIN`, and playback through the speakers.
 - Deferred: remove the command `kokoro-worker` and the variable `CCCTL_KOKORO_WORKER_BIN`, and rename `kokoro-worker.py`, once the installed `ccctl` reads the two new variables.
