@@ -283,9 +283,20 @@ Follow-up requests in one Claude Code or Codex session stay on the OAuth account
 
 ## Claude Code fingerprint
 
-The generated config also sets the Claude Code fingerprint the proxy sends upstream, in `upstream.claude.header-defaults`: a user-agent with the Claude Code version, plus the package and runtime versions. Anthropic checks that version against each model's minimum. Without the override, every proxied request reports the proxy's built-in fingerprint, which changes only with a proxy release. A model that needs a newer Claude Code then fails with `API Error: 400 Claude Code <version> does not support this model`, even when the installed Claude Code is newer. v8.1.38's built-in fingerprint is Claude Code 2.1.354. The configured values were measured from Claude Code 2.1.358, so the proxy reports that newer version. The override lets a newer measurement take effect without waiting for a proxy release. The proxy passes a client's own fingerprint through only when all three values equal the configured ones, and sends the configured values for every other client.
+Every proxied Claude request reports a Claude Code version to Anthropic, the proxy's built-in fingerprint. Anthropic checks that version against each model's minimum, so a model that needs a newer Claude Code fails with `API Error: 400 Claude Code <version> does not support this model`, even when the installed Claude Code is newer. The built-in fingerprint changes only with a proxy release. v8.1.38's is Claude Code 2.1.354, and upstream raises it when a new model needs it.
 
-When a model needs a newer Claude Code than the configured version, update Claude Code, measure what it sends, and copy the three values into `configText` in `modules/cli-proxy/api.nix`. To measure, run a local listener that prints the request headers, and point a direct Claude Code at it with a placeholder key:
+The config doesn't override the fingerprint. When a model you want fails with that error before a proxy release raises the built-in version, add an override until one does. Measure what your installed Claude Code sends, and add the three values to `configText` in `modules/cli-proxy/api.nix`:
+
+```yaml
+upstream:
+  claude:
+    header-defaults:
+      user-agent: "claude-cli/2.1.358 (external, cli)"
+      package-version: "0.128.0"
+      runtime-version: "v26.12.1"
+```
+
+The configured values replace the built-in ones for every request, even when they're older. The proxy passes a client's own fingerprint through only when all three values equal the configured ones. To measure, run a local listener that prints the request headers, and point a direct Claude Code at it with a placeholder key:
 
 ```bash
 python3 -I -c '
@@ -303,12 +314,12 @@ env -i HOME="$HOME" PATH="$HOME/.local/bin:/usr/bin:/bin" \
 kill %1
 ```
 
-The line that starts with `['claude-cli/` has the three values. `claude -p` sends `sdk-cli` in the user-agent. Write `cli` in its place, as in `claude-cli/2.1.321 (external, cli)`. Then switch. The config change reloads the proxy job (see [Switch](#switch)).
+The line that starts with `['claude-cli/` has the three values. `claude -p` sends `sdk-cli` in the user-agent. Write `cli` in its place, as in the example above. Then switch. The config change reloads the proxy job (see [Switch](#switch)). Remove the override once a proxy release's built-in version is at least the configured one.
 
 ## Upgrade CLIProxyAPI
 
 Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form.
 
-Before the build, compare the release's built-in Claude Code version with the one in `upstream.claude.header-defaults` in [`api.nix`](../../../modules/cli-proxy/api.nix). The configured values replace the built-in ones, so a configured version older than the built-in one keeps every request at the older version. Read the built-in version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`, since the release notes don't always announce a change to it. If the built-in version is newer, measure and update all three configured values as [Claude Code fingerprint](#claude-code-fingerprint) describes. Either way, update the proxy and Claude Code versions that section and the comment above `configText` in `api.nix` name.
+Read the release's built-in Claude Code version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`, since the release notes don't always announce a change to it, and update the version that [Claude Code fingerprint](#claude-code-fingerprint) names. If `api.nix` has a fingerprint override and the built-in version is at least the configured one, remove the override.
 
 Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.
