@@ -2,7 +2,7 @@
 """Kokoro voice worker for the ccctl speech daemon.
 
 This worker uses the same standard input and output protocol as the Qwen3-TTS
-worker in kokoro-worker.py. Once the model is loaded, the worker writes one
+worker in qwen-tts-worker.py. Once the model is loaded, the worker writes one
 line to standard output:
 
     {"type": "ready", "v": 1, "voices": [...]}
