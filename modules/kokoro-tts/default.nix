@@ -6,10 +6,9 @@
 #
 # `mp.kokoroTts.enable` installs two voice workers and `kokoro-say`, a client
 # of the daemon. When the daemon is enabled, the module gives it both workers'
-# paths. The installed ccctl uses Qwen3-TTS through its original command and
-# environment variable. It starts the worker on the first line that needs it
-# and stops it after some idle minutes. Both workers run their model on the
-# GPU:
+# paths, and ccctl's `tts.provider` setting chooses between them. The daemon
+# starts a worker on the first line that needs it and stops it after some idle
+# minutes. Both workers run their model on the GPU:
 #
 # - `qwen-tts-worker` runs Qwen3-TTS through mlx-audio, in kokoro-worker.py.
 #   On this Mac it reached 11.9 GB of memory while generating a 14.6-second
@@ -140,7 +139,7 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
-      # `ccctl doctor` looks for `kokoro-worker` in the per-user profile.
+      # `ccctl doctor` looks for the worker commands in the per-user profile.
       home.packages = [
         kokoroSay
         qwenWorker
