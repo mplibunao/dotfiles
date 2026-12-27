@@ -26,7 +26,7 @@
       inputs.nixpkgs.follows = "nixpkgs-pre2611";
     };
 
-    opencode.url = "github:anomalyco/opencode/v2.4.5";
+    opencode.url = "github:anomalyco/opencode/v2.6.7";
   };
 
   outputs =

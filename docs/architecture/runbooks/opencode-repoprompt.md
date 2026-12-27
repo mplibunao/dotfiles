@@ -104,7 +104,7 @@ Do not encode a provider/model default in Nix and do not install external plugin
 
 `modules/llm-tools/opencode.jsonc` points the `deepseek` provider at the local proxy (`baseURL` `http://127.0.0.1:8317/v1`, `apiKey` `{env:CLIPROXY_CLIENT_KEY}`), so DeepSeek usage shows in the proxy's records. RepoPrompt CE and T3 Code both launch `opencode acp` and use this same config; nothing changes in either app. Models are `deepseek/deepseek-v4-pro` and `deepseek/deepseek-flash`. Add the DeepSeek key to the proxy first: [DeepSeek for OpenCode](cli-proxy-api.md#deepseek-for-opencode).
 
-1. A key saved by `opencode auth login` overrides `options.apiKey` in the pinned OpenCode (`packages/core/src/model-resolver.ts` at v2.4.3 drops the config `apiKey` when a stored credential exists), and an exported `DEEPSEEK_API_KEY` can do the same. A direct key would send traffic around the proxy. Log out of DeepSeek and confirm it isn't listed:
+1. A key saved by `opencode auth login` overrides `options.apiKey` (`packages/core/src/model-resolver.ts` at v2.4.3 drops the config `apiKey` when a stored credential exists), and an exported `DEEPSEEK_API_KEY` can do the same. A direct key would send traffic around the proxy. Log out of DeepSeek and confirm it isn't listed:
 
    ```fish
    opencode auth logout deepseek
@@ -157,7 +157,7 @@ Start one read-only run with that exact ID, then wait/poll it to completion. If 
 
 ## 6. Credential commands and lifecycle
 
-Pinned `v2.4.3` manages credentials with `opencode auth`:
+OpenCode manages credentials with `opencode auth`:
 
 | Action | Command |
 |---|---|
