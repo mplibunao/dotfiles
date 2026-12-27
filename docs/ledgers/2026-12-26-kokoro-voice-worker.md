@@ -6,12 +6,12 @@ The run packages the Kokoro voice model and a worker for it with Nix, next to th
 
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
-| 1. The Kokoro voice worker and its model are Nix packages | partial | pair · Kokoro worker review | `Package the Kokoro voice worker and its model with Nix` |
+| 1. The Kokoro voice worker and its model are Nix packages | done | pair · Kokoro worker review | `Package the Kokoro voice worker and its model with Nix`, `Describe the voice choice in the module's comments` |
 
 ## Run decisions
 
-- Decision: the `sudo` password for the switch was asked through a private prompt during the run, given, and checked at once. The run ended before the switch, so the password file was deleted, and the switch asks for the password again. Source: user, and `docs/architecture/command-ladder.md`, level 4.
-- Decision: the switch waits until the pull request `Update OpenCode, CLIProxyAPI, and gh` (#41) is merged and this branch contains it. The live system runs the branch of that pull request, so a switch from this branch alone would downgrade `cli-proxy-api`, `gh` and `opencode`. Source: orchestrator judgment.
+- Decision: the `sudo` password for the switch was asked through a private prompt on the day of the switch and checked at once. Source: user, and `docs/architecture/command-ladder.md`, level 4.
+- Decision: the switch waited until the pull request `Update OpenCode, CLIProxyAPI, and gh` (#41) was merged and this branch contained it. The live system ran the branch of that pull request, so a switch from this branch alone would have downgraded `cli-proxy-api`, `gh` and `opencode`. Source: orchestrator judgment.
 
 ## 1. The Kokoro voice worker and its model are Nix packages
 
@@ -27,6 +27,13 @@ The run packages the Kokoro voice model and a worker for it with Nix, next to th
 - Evidence: the worker's memory, as the macOS footprint, peaked at 1,049 MB.
 - Evidence: the system closure grows by 0.24 GiB over the build with Qwen3-TTS alone.
 - Evidence: a scratch build of this branch together with the branch of #41 removes and downgrades nothing against the live system, and adds only the worker packages. The two branches change no file in common.
-- Deferred: the switch from this branch, and after it the check that the speech daemon's job has the two new variables and that both commands are on the `PATH`.
-- Not verified: the speech daemon starting the Kokoro worker, which needs a `ccctl` build that reads `CCCTL_TTS_KOKORO_WORKER_BIN`, and playback through the speakers.
-- Deferred: remove the command `kokoro-worker` and the variable `CCCTL_KOKORO_WORKER_BIN`, and rename `kokoro-worker.py`, once the installed `ccctl` reads the two new variables.
+- Deferred: remove the command `kokoro-worker` and the variable `CCCTL_KOKORO_WORKER_BIN`, and rename `kokoro-worker.py`. A build of `ccctl` from the `main` branch of the claude-toolkit repository needs the old variable until that repository's pull request for the Kokoro voice is merged.
+
+## The switch
+
+- Evidence: one switch ran from this branch on 2026-12-27, at the merge of `main` into it, after #41 had merged. The checks before switching passed on that commit: the flake check, the build, the level 3 dry run and level 1. The comparison with the live system added `audio-cpp`, the Kokoro model and the worker packages, and it removed or downgraded nothing.
+- Evidence, after the switch: `qwen-tts-worker`, `kokoro-tts-worker`, `kokoro-worker` and `kokoro-say` are on the `PATH`. The speech daemon's job has `CCCTL_TTS_QWEN_WORKER_BIN`, `CCCTL_TTS_KOKORO_WORKER_BIN` and `CCCTL_KOKORO_WORKER_BIN`, and launchd started the daemon again. The local CLI proxy kept answering requests.
+- Evidence, with a `ccctl` build that reads the two new variables, installed from the claude-toolkit pull request for the Kokoro voice before its merge: `ccctl doctor` found both workers. With Kokoro chosen, the daemon started the Kokoro worker in 0.75 seconds and played a line through the speakers, and the worker held 792 MB. A line that asked for Qwen played next. In samples every half second the Kokoro worker was gone before the Qwen worker ran, and the Qwen worker was ready after 4.3 seconds.
+- Not verified: the daemon starting a worker after a login or a restart of the Mac.
+- Decision: the password file was deleted after this switch. A rollback would ask for the password again. Source: `docs/architecture/command-ladder.md`, level 4.
+- Decision: two comments in `modules/kokoro-tts/default.nix` were corrected after the switch, because they described the `ccctl` build that the switch replaced. The system derivation is the same with and without that edit, so the live system matches the branch. Source: orchestrator judgment.
