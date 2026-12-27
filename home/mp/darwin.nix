@@ -47,8 +47,8 @@
 
   mp = {
     kokoroTts = {
-      # The model voice: Qwen3-TTS through mlx-audio, with `say` as the
-      # daemon's fallback.
+      # The model voices, Qwen3-TTS and Kokoro, with `say` as the daemon's
+      # fallback.
       enable = true;
 
       # The ccctl speech daemon starts at login.
