@@ -9,7 +9,7 @@
 # data that it turns text into phonemes with. nixpkgs has no package for it. The
 # release is T3 Code's build, which links eSpeak into the library.
 #
-# modules/kokoro-tts/kokoro-tts-worker.py declares the library's functions by
+# modules/ccctl-speech/kokoro-tts-worker.py declares the library's functions by
 # hand. Compare its declarations with include/audiocpp.h in the new release
 # before changing the version, because a wrong one corrupts memory instead of
 # failing.

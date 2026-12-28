@@ -1,10 +1,10 @@
 # The ccctl speech daemon and its model voices
 #
-# mp.kokoroTts.daemon.enable runs the ccctl speech daemon (`ccctl ttsd run`)
+# mp.ccctlSpeech.daemon.enable runs the ccctl speech daemon (`ccctl ttsd run`)
 # as the LaunchAgent com.mp.ccctl.ttsd. Without a voice worker, macOS `say` is
 # its only voice.
 #
-# `mp.kokoroTts.enable` installs two voice workers and `kokoro-say`, a client
+# `mp.ccctlSpeech.enable` installs two voice workers and `ccctl-say`, a client
 # of the daemon. When the daemon is enabled, the module gives it both workers'
 # paths, and ccctl's `tts.provider` setting chooses between them. The daemon
 # starts a worker on the first line that needs it and stops it after some idle
@@ -19,8 +19,6 @@
 # See `docs/architecture/storage.md` for the space the workers add to the
 # system closure.
 #
-# The option names say Kokoro to match the daemon's CCCTL_KOKORO_ variables.
-#
 {
   config,
   lib,
@@ -29,7 +27,7 @@
 }:
 
 let
-  cfg = config.mp.kokoroTts;
+  cfg = config.mp.ccctlSpeech;
 
   # mlx-audio and its Python packages, from the default Python set. The
   # nixpkgs build farm builds that set, so its packages usually come from the
@@ -39,10 +37,10 @@ let
   qwenModel = pkgs.callPackage ../../packages/qwen3-tts-model { };
 
   # The daemon passes a worker a short list of variables (HOME, PATH, the
-  # Hugging Face cache locations and its own CCCTL_KOKORO_ ones), so each
-  # wrapper sets the rest itself. `-I` keeps PYTHONPATH and the user's site
-  # packages out. The offline settings keep the Hugging Face libraries off the
-  # network, because the model is a local folder.
+  # Hugging Face cache locations) and CCCTL_TTS_TMP_DIR, so each wrapper sets
+  # the rest itself. `-I` keeps PYTHONPATH and the user's site packages out.
+  # The offline settings keep the Hugging Face libraries off the network,
+  # because the model is a local folder.
   qwenWorker = pkgs.writeShellApplication {
     name = "qwen-tts-worker";
     text = ''
@@ -75,9 +73,9 @@ let
     '';
   };
 
-  # kokoro-say wrapper script (daemon client)
-  kokoroSay = pkgs.writeShellApplication {
-    name = "kokoro-say";
+  # ccctl-say wrapper script (daemon client)
+  ccctlSay = pkgs.writeShellApplication {
+    name = "ccctl-say";
     runtimeInputs = [
       pkgs.jq
       pkgs.netcat
@@ -85,22 +83,22 @@ let
     text = ''
       set -euo pipefail
 
-      SOCKET="''${CCCTL_KOKORO_SOCKET:-$HOME/.claude/ccctl/tts/kokoro.sock}"
+      SOCKET="''${CCCTL_TTS_SOCKET:-$HOME/.claude/ccctl/tts/ttsd.sock}"
       if [[ ! -S "$SOCKET" ]]; then
-        echo "Error: Kokoro daemon not running (socket missing)" >&2
+        echo "Error: speech daemon not running (socket missing)" >&2
         exit 1
       fi
 
       TEXT="$*"
       if [[ -z "$TEXT" ]]; then
-        echo "Usage: kokoro-say <text>" >&2
+        echo "Usage: ccctl-say <text>" >&2
         exit 1
       fi
 
       REQUEST=$(jq -nc --arg text "$TEXT" '{v:1,clientId:"cli",type:"speak",text:$text}')
       RESPONSE=$(echo "$REQUEST" | nc -U "$SOCKET" 2>/dev/null || echo '{"ok":false}')
       echo "$RESPONSE" | jq -e '.ok == true' >/dev/null 2>&1 || {
-        echo "Error: Kokoro daemon rejected request" >&2
+        echo "Error: speech daemon rejected request" >&2
         exit 1
       }
     '';
@@ -113,8 +111,8 @@ let
 
 in
 {
-  options.mp.kokoroTts = {
-    enable = lib.mkEnableOption "the Qwen3-TTS and Kokoro voice workers and kokoro-say";
+  options.mp.ccctlSpeech = {
+    enable = lib.mkEnableOption "the Qwen3-TTS and Kokoro voice workers and ccctl-say";
 
     daemon = {
       enable = lib.mkEnableOption "the ccctl speech daemon as a LaunchAgent started at login";
@@ -132,7 +130,7 @@ in
     (lib.mkIf cfg.enable {
       # `ccctl doctor` looks for the worker commands in the per-user profile.
       home.packages = [
-        kokoroSay
+        ccctlSay
         qwenWorker
         kokoroWorker
       ];
@@ -143,7 +141,7 @@ in
         {
           # `env` would read a path with `=` as a variable assignment.
           assertion = lib.hasPrefix "/" cfg.daemon.ccctlPath && !(lib.hasInfix "=" cfg.daemon.ccctlPath);
-          message = "mp.kokoroTts.daemon.ccctlPath must be an absolute path without `=`.";
+          message = "mp.ccctlSpeech.daemon.ccctlPath must be an absolute path without `=`.";
         }
       ];
 
