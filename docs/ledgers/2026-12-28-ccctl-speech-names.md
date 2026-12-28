@@ -9,6 +9,7 @@ This run renames everything that says Kokoro without meaning the Kokoro voice, a
 | 1. `ccctl` uses the new speech names (claude-toolkit) | done | pair · Orchestrate 1/2: ccctl speech names | In the claude-toolkit repository, branch `feature/ccctl-tts-names`: `refactor(ccctl): drop Kokoro from the speech daemon's shared names` |
 | 2. The speech module and client use the new names | done | engineer · Orchestrate 2/2: dotfiles speech names | `Rename the speech module, its options and its client` |
 | 3. Both changes run together on the Mac, and no generic Kokoro name is left | done | orchestrator | `Record the speech rename's switch and live checks` |
+| 4. The daemon answers hooks at the coding tools' priority, and its voice workers give way | done | engineer · Orchestrate 6/6: daemon priority and low-priority workers | `Run the speech daemon at the coding tools' priority and keep its voice workers below it` |
 
 ## Decisions for the whole run
 
@@ -33,3 +34,12 @@ This run renames everything that says Kokoro without meaning the Kokoro voice, a
 - Evidence, the switch: the branch build was compared again after its commit. Against the live system, only `kokoro-say` and its fish completion leave, replaced by `ccctl-say` and its completion. `nix-verify --to 3` passed, and nothing in `homebrew.nix` changed. The switch from this branch's worktree exited 0, with the `ccctl` build from the claude-toolkit branch installed just before it, and the live system is the compared build.
 - Evidence, the live checks: the daemon started with the new worker store paths and the socket `ttsd.sock`. Qwen and Kokoro each played a test line and `ccctl-say` played one with the configured voice, all three heard on the Mac; `kokoro-say` is gone from the command path, a real question notification showed its banner, and `surf-host-node` still runs Node with ffmpeg. The claude-toolkit ledger, `docs/ledgers/2026-12-28-ccctl-speech-names.md` in that repository, holds the full record.
 - Evidence, the search: outside records, every remaining "kokoro" names the Kokoro voice, its worker or script, its model package, `KOKORO_TTS_MODEL` or `CCCTL_TTS_KOKORO_WORKER_BIN`.
+
+## 4. The daemon answers hooks at the coding tools' priority, and its voice workers give way
+
+- Decision: the speech daemon's launchd agent sets `ProcessType = "Interactive"`, and both voice workers start under `/usr/sbin/taskpolicy -c utility`. Source: user, after an investigation found that launchd ran the daemon at scheduling priority 20, below the coding tools' 31, so it answered hooks after `ccctl`'s 40 ms budget when the Mac was busy. In private tests a daemon at 31 missed 0 of 400 hook handoffs, against 30 of 400 at 20.
+- Decision: `taskpolicy -c utility`, not `nice`, because `nice` left the workers at 31. Source: implementing agent's measurement.
+- Evidence: `nix flake check --no-build --all-systems`, `nix-verify --host m5-mbp --to 3` and `darwin-rebuild build` exit 0, and `nix store diff-closures` shows no package change. The built agent has `ProcessType = "Interactive"`, and otherwise differs from the live one only in the two worker paths.
+- Evidence: with the new wrappers both workers run at priority 20, where the live workers already run today, instead of rising with the daemon to 31. In a CPU-only test against 16 busy processes, a thread under the setting took 8 to 16 seconds, against about 0.8 seconds without it. Lines took about as long to make as before: Kokoro 0.63 against 0.67 seconds per line, Qwen 0.64 against 0.70 seconds per second of audio, under load averages of 11 to 22.
+- Deferred: `ccctl` stops a voice worker that isn't ready within 20 seconds. That limit already fails on a busy Mac: one Qwen load took 18.1 seconds on 28 December, and the log holds about 30 load timeouts from 25 to 27 December. Whether to raise it waits for a day of load times after the switch.
+- Review: the implementing agent's review and two follow-ups found nothing above nit level, and the refactor review found nothing.

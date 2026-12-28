@@ -36,6 +36,12 @@ let
 
   qwenModel = pkgs.callPackage ../../packages/qwen3-tts-model { };
 
+  # Both workers start under macOS's utility QoS clamp, so their synthesis gives
+  # way to the coding tools on a busy Mac. Their threads mostly run at scheduling
+  # priority 20, below the tools' 31, and without the clamp they would inherit
+  # the daemon's priority. `nice` leaves the priority at 31.
+  lowPriority = "/usr/sbin/taskpolicy -c utility";
+
   # The daemon passes a worker a short list of variables (HOME, PATH, the
   # Hugging Face cache locations) and CCCTL_TTS_TMP_DIR, so each wrapper sets
   # the rest itself. `-I` keeps PYTHONPATH and the user's site packages out.
@@ -47,7 +53,7 @@ let
       export QWEN_TTS_MODEL_DIR=${qwenModel}
       export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
       export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
-      exec ${pythonEnv}/bin/python -I ${./qwen-tts-worker.py} "$@"
+      exec ${lowPriority} ${pythonEnv}/bin/python -I ${./qwen-tts-worker.py} "$@"
     '';
   };
 
@@ -69,7 +75,7 @@ let
       export AUDIOCPP_ESPEAK_DATA=${audioCpp}/share/espeak-ng-data
       export KOKORO_TTS_MODEL=${kokoroModel}
       export GGML_METAL_TENSOR_DISABLE=1
-      exec ${lib.getExe pkgs.python3} -I ${./kokoro-tts-worker.py}
+      exec ${lowPriority} ${lib.getExe pkgs.python3} -I ${./kokoro-tts-worker.py}
     '';
   };
 
@@ -176,6 +182,10 @@ in
             "--check-deps"
           ];
           RunAtLoad = true;
+          # Without this, launchd applies light resource limits and the daemon
+          # runs at priority 20, too low to answer every hook within ccctl's
+          # 40 ms when the Mac is busy.
+          ProcessType = "Interactive";
           KeepAlive.SuccessfulExit = false;
           ThrottleInterval = 10;
           EnvironmentVariables = lib.mkIf cfg.enable {
