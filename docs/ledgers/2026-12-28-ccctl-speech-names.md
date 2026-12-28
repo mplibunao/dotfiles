@@ -6,9 +6,9 @@ This run renames everything that says Kokoro without meaning the Kokoro voice, a
 
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
-| 1. `ccctl` uses the new speech names (claude-toolkit) | pending | | |
+| 1. `ccctl` uses the new speech names (claude-toolkit) | done | pair · Orchestrate 1/2: ccctl speech names | In the claude-toolkit repository, branch `feature/ccctl-tts-names`: `refactor(ccctl): drop Kokoro from the speech daemon's shared names` |
 | 2. The speech module and client use the new names | done | engineer · Orchestrate 2/2: dotfiles speech names | `Rename the speech module, its options and its client` |
-| 3. Both changes run together on the Mac, and no generic Kokoro name is left | pending | | |
+| 3. Both changes run together on the Mac, and no generic Kokoro name is left | done | orchestrator | `Record the speech rename's switch and live checks` |
 
 ## Decisions for the whole run
 
@@ -28,4 +28,8 @@ This run renames everything that says Kokoro without meaning the Kokoro voice, a
 - Review: the implementing agent's review found nothing above nit level. The refactor review found no opportunity worth taking; sharing the workers' temporary-folder check would add packaging for two separate scripts.
 - Deferred: `docs/investigations/2026-12-21-kokoro-linker-retry.md` links to `modules/kokoro-tts/default.nix`, which no longer exists. Investigations aren't updated, so that link stays dead.
 
-## Parked decisions
+## 3. Both changes run together on the Mac, and no generic Kokoro name is left
+
+- Evidence, the switch: the branch build was compared again after its commit. Against the live system, only `kokoro-say` and its fish completion leave, replaced by `ccctl-say` and its completion. `nix-verify --to 3` passed, and nothing in `homebrew.nix` changed. The switch from this branch's worktree exited 0, with the `ccctl` build from the claude-toolkit branch installed just before it, and the live system is the compared build.
+- Evidence, the live checks: the daemon started with the new worker store paths and the socket `ttsd.sock`. Qwen and Kokoro each played a test line, `ccctl-say` played one with the configured voice, `kokoro-say` is gone from the command path, a real question notification showed its banner, and `surf-host-node` still runs Node with ffmpeg. The claude-toolkit ledger, `docs/ledgers/2026-12-28-ccctl-speech-names.md` in that repository, holds the full record.
+- Evidence, the search: outside records, every remaining "kokoro" names the Kokoro voice, its worker or script, its model package, `KOKORO_TTS_MODEL` or `CCCTL_TTS_KOKORO_WORKER_BIN`.
