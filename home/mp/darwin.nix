@@ -20,7 +20,7 @@
     ../../modules/karabiner
     ../../modules/aerospace
     ../../modules/ssh
-    ../../modules/kokoro-tts
+    ../../modules/ccctl-speech
     ../../modules/cloudflared
     ../../modules/executor
     ../../modules/cli-proxy/api.nix
@@ -47,7 +47,7 @@
   };
 
   mp = {
-    kokoroTts = {
+    ccctlSpeech = {
       # The model voices, Qwen3-TTS and Kokoro, with `say` as the daemon's
       # fallback.
       enable = true;

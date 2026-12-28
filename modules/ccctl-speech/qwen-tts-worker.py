@@ -16,7 +16,7 @@ and answers each with one line:
     {"jobId": "...", "ok": true, "out_path": "<tmp dir>/<jobId>.wav", "sr": 24000}
     {"jobId": "...", "ok": false, "error": "..."}
 
-The WAV file goes to CCCTL_KOKORO_TMP_DIR, which the daemon sets. The worker
+The WAV file goes to CCCTL_TTS_TMP_DIR, which the daemon sets. The worker
 exits when standard input closes. Standard output carries protocol lines only:
 the libraries' own output goes to standard error.
 
@@ -116,9 +116,9 @@ def main():
         emit({"providers": []})
         return 0
 
-    tmp_dir = os.environ.get("CCCTL_KOKORO_TMP_DIR")
+    tmp_dir = os.environ.get("CCCTL_TTS_TMP_DIR")
     if not tmp_dir or not os.path.isdir(tmp_dir):
-        eprint("CCCTL_KOKORO_TMP_DIR is not a directory")
+        eprint("CCCTL_TTS_TMP_DIR is not a directory")
         return 1
 
     model_dir = os.environ.get("QWEN_TTS_MODEL_DIR")
