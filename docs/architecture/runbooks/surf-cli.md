@@ -26,10 +26,10 @@ Install the recorded release:
 ```sh
 npm install -g surf-cli@2.26.0
 surf --version
-surf install --browser chrome
+SURF_NODE_PATH="$(command -v surf-host-node)" surf install --browser chrome
 ```
 
-The bundled installer writes Chrome's registration and a launcher with the Node executable path. Since 2.26.0 every Surf build has the extension ID `oaclimdkkglbnpekeignmjenkodkaaka`, and the installer registers that ID by default.
+The bundled installer writes Chrome's registration and a launcher with the Node executable path. `SURF_NODE_PATH` makes that path `surf-host-node`, a command from `modules/surf` that puts ffmpeg on PATH and runs mise's Node. Without it, `surf video.start` fails with `ffmpeg_missing`, because Chrome starts the host with launchd's PATH, which has no ffmpeg. Since 2.26.0 every Surf build has the extension ID `oaclimdkkglbnpekeignmjenkodkaaka`, and the installer registers that ID by default.
 
 In Chrome, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extension folder in the table. Then run the verification steps below and create the skill links as [Agent skill and separate services](#agent-skill-and-separate-services) describes. If the Node executable or package location changes later, repeat registration and reload the extension.
 
@@ -39,7 +39,7 @@ In Chrome, open `chrome://extensions`, enable Developer mode, choose **Load unpa
 2. Confirm the executable with `command -v surf` and the global directory with `npm prefix -g`. The package directory should contain the official package rather than a link to a development checkout.
 3. Run `npm install -g surf-cli@VERSION`, replacing `VERSION` with the chosen release. Use the same command with the previously recorded version to restore it.
 4. Reload Surf at `chrome://extensions` so Chrome loads the updated files. Register the native host again as well when the release notes ask for it, when the Node or package path changed, or when the change crosses 2.26.0 in either direction, because releases before 2.26.0 have a different extension ID.
-   - To 2.26.0 or later: run `surf install --browser chrome` before the reload.
+   - To 2.26.0 or later: run `SURF_NODE_PATH="$(command -v surf-host-node)" surf install --browser chrome` before the reload.
    - To a release before 2.26.0: follow that release's installation instructions. The procedure recorded for 2.22.0 is to reload, check that the enabled Surf entry is the one loaded from the extension folder in the table, copy its extension ID, run `surf install EXTENSION_ID --browser chrome`, and reload again. If no enabled entry comes from that folder, load it with **Load unpacked** first. I haven't run this since the upgrade to 2.26.0.
 5. After an upgrade across 2.26.0, `chrome://extensions` lists two Surf cards, and the card under the old extension ID is off. Remove that card before Chrome next starts. Otherwise Chrome keeps the old ID saved for the same folder, skips the folder at startup because that ID no longer matches the manifest's, and Surf doesn't load. A downgrade across 2.26.0 should leave the card under the fixed ID as the stale one, but I haven't checked a downgrade. If Chrome has already restarted, follow [Surf missing after a Chrome restart](#surf-missing-after-a-chrome-restart).
 6. Run the verification below. Update the verified version record after a successful upgrade.

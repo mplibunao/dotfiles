@@ -28,6 +28,7 @@
     ../../modules/vale
     ../../modules/codexbar
     ../../modules/tinycast
+    ../../modules/surf
   ];
 
   # macOS-specific Home Manager configuration
