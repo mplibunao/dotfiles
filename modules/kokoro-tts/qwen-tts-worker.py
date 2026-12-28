@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Qwen3-TTS voice worker for the ccctl speech daemon.
 
-The daemon starts this worker for the model voice and talks to it over
+The daemon starts this worker for the Qwen3-TTS voice and talks to it over
 standard input and output. Once the model is loaded, the worker writes one
 line to standard output:
 

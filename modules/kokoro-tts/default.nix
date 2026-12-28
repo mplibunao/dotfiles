@@ -10,7 +10,7 @@
 # starts a worker on the first line that needs it and stops it after some idle
 # minutes. Both workers run their model on the GPU:
 #
-# - `qwen-tts-worker` runs Qwen3-TTS through mlx-audio, in kokoro-worker.py.
+# - `qwen-tts-worker` runs Qwen3-TTS through mlx-audio, in qwen-tts-worker.py.
 #   On this Mac it reached 11.9 GB of memory while generating a 14.6-second
 #   line.
 # - `kokoro-tts-worker` runs Kokoro through audio.cpp, in kokoro-tts-worker.py.
@@ -43,24 +43,15 @@ let
   # wrapper sets the rest itself. `-I` keeps PYTHONPATH and the user's site
   # packages out. The offline settings keep the Hugging Face libraries off the
   # network, because the model is a local folder.
-  qwenWorkerNamed =
-    name:
-    pkgs.writeShellApplication {
-      inherit name;
-      text = ''
-        export QWEN_TTS_MODEL_DIR=${qwenModel}
-        export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-        export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
-        exec ${pythonEnv}/bin/python -I ${./kokoro-worker.py} "$@"
-      '';
-    };
-  qwenWorker = qwenWorkerNamed "qwen-tts-worker";
-
-  # The Qwen3-TTS worker's old name. ccctl builds that know only one voice
-  # worker look for this command and for CCCTL_KOKORO_WORKER_BIN. Remove both,
-  # and rename kokoro-worker.py, once the installed ccctl reads the two
-  # CCCTL_TTS_ variables.
-  oldQwenWorker = qwenWorkerNamed "kokoro-worker";
+  qwenWorker = pkgs.writeShellApplication {
+    name = "qwen-tts-worker";
+    text = ''
+      export QWEN_TTS_MODEL_DIR=${qwenModel}
+      export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+      export HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_DISABLE_PROGRESS_BARS=1
+      exec ${pythonEnv}/bin/python -I ${./qwen-tts-worker.py} "$@"
+    '';
+  };
 
   audioCpp = pkgs.callPackage ../../packages/audio-cpp { };
   kokoroModel = pkgs.callPackage ../../packages/kokoro-tts-model { };
@@ -144,7 +135,6 @@ in
         kokoroSay
         qwenWorker
         kokoroWorker
-        oldQwenWorker
       ];
     })
 
@@ -193,7 +183,6 @@ in
           EnvironmentVariables = lib.mkIf cfg.enable {
             CCCTL_TTS_QWEN_WORKER_BIN = lib.getExe qwenWorker;
             CCCTL_TTS_KOKORO_WORKER_BIN = lib.getExe kokoroWorker;
-            CCCTL_KOKORO_WORKER_BIN = lib.getExe oldQwenWorker;
           };
           StandardOutPath = daemonLog;
           StandardErrorPath = daemonLog;
