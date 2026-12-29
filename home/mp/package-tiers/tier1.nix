@@ -41,7 +41,7 @@ in
     just # Command runner (used by nvim-lazy harness)
 
     # Media
-    ffmpeg # Video/audio processing
+    (pkgs.callPackage ../../../packages/ffmpeg { }) # Video/audio processing
 
     # GUI apps provided as Nix packages
     (pkgs.callPackage ../../../packages/tinycast { }) # Primary launcher
