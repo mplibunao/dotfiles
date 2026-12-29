@@ -18,11 +18,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "executor";
-  version = "1.6.11";
+  version = "1.6.12";
 
   src = fetchurl {
     url = "https://github.com/UsefulSoftwareCo/executor/releases/download/v${finalAttrs.version}/executor-darwin-arm64.zip";
-    hash = "sha256-LY/PGRdGMu4vHPVXpd7Bdd05HvgilioIeYCIARJWmW0=";
+    hash = "sha256-7QAx2CodfcZeBWW5TBquudL6MEbeTnsCMJC0Kq4XHQs=";
   };
 
   nativeBuildInputs = [ unzip ];

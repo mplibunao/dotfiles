@@ -19,18 +19,18 @@ let
   sources = {
     aarch64-darwin = {
       suffix = "darwin_aarch64";
-      hash = "sha256-fjLj9mQX4GIkLf+R3OKXNhM1B6PzHjdn5YL04ARNpfo=";
+      hash = "sha256-OhMx1deNxTiOTKEKhHFX1MPxjnIfE5R2xpzGhc5fMp4=";
     };
     x86_64-linux = {
       suffix = "linux_amd64";
-      hash = "sha256-7Uc68uKg5vXMNjFtx8SoveY4g2ctRcSqRgU8gAa7mTo=";
+      hash = "sha256-EvN7JfNEAShLuYxoSKlqvYF/5Uwt+G9pi4C6Dk5IXWI=";
     };
   };
   source = sources.${targetSystem} or (throw "cli-proxy-api: no release archive for ${targetSystem}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "cli-proxy-api";
-  version = "8.1.38";
+  version = "8.1.40";
 
   src = fetchurl {
     url = "https://github.com/router-for-me/CLIProxyAPI/releases/download/v${finalAttrs.version}/CLIProxyAPI_${finalAttrs.version}_${source.suffix}.tar.gz";

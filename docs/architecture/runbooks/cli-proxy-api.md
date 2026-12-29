@@ -40,7 +40,7 @@ The management key and the client key are not in git and not in the Nix store. T
 ~/Projects/personal/dotfiles/scripts/cli-proxy-dashboard-setup init-client-key
 ```
 
-v8.1.38 accepts client keys only as `access.api-keys` (the old top-level `api-keys` list is that same field; `MANAGEMENT_PASSWORD` is only the management key), so the launch wrapper copies the store config to a mode-0600 runtime file and appends the client key there. The store symlink `~/.config/cli-proxy-api/config.yaml` stays free of keys. The runtime file is `~/.local/state/cli-proxy-api/runtime-config.yaml`, rebuilt on every start, so a management-API edit of it does not survive a restart. OAuth credentials live only under `~/.cli-proxy-api`.
+CLIProxyAPI accepts client keys only as `access.api-keys` (the old top-level `api-keys` list is that same field; `MANAGEMENT_PASSWORD` is only the management key), so the launch wrapper copies the store config to a mode-0600 runtime file and appends the client key there. The store symlink `~/.config/cli-proxy-api/config.yaml` stays free of keys. The runtime file is `~/.local/state/cli-proxy-api/runtime-config.yaml`, rebuilt on every start, so a management-API edit of it does not survive a restart. OAuth credentials live only under `~/.cli-proxy-api`.
 
 ### Dashboard checkout
 
@@ -283,7 +283,7 @@ Follow-up requests in one Claude Code or Codex session stay on the OAuth account
 
 ## Claude Code fingerprint
 
-Every proxied Claude request reports a Claude Code version to Anthropic, the proxy's built-in fingerprint. Anthropic checks that version against each model's minimum, so a model that needs a newer Claude Code fails with `API Error: 400 Claude Code <version> does not support this model`, even when the installed Claude Code is newer. The built-in fingerprint changes only with a proxy release. v8.1.38's is Claude Code 2.1.354, and upstream raises it when a new model needs it.
+Every proxied Claude request reports a Claude Code version to Anthropic, the proxy's built-in fingerprint. Anthropic checks that version against each model's minimum, so a model that needs a newer Claude Code fails with `API Error: 400 Claude Code <version> does not support this model`, even when the installed Claude Code is newer. The built-in fingerprint changes only with a proxy release. v8.1.40's is Claude Code 2.1.354, and upstream raises it when a new model needs it.
 
 The config doesn't override the fingerprint. When a model you want fails with that error before a proxy release raises the built-in version, add an override until one does. Measure what your installed Claude Code sends, and add the three values to `configText` in `modules/cli-proxy/api.nix`:
 
@@ -320,6 +320,11 @@ The line that starts with `['claude-cli/` has the three values. `claude -p` send
 
 Change `version` and the two archive hashes in `packages/cli-proxy-api/default.nix`. The hashes are the upstream `checksums.txt` entries for `darwin_aarch64` and `linux_amd64`, in SRI form.
 
-Read the release's built-in Claude Code version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`. The release notes don't always announce a change to it. Update the version that [Claude Code fingerprint](#claude-code-fingerprint) names. If `api.nix` has a fingerprint override and the built-in version is at least the configured one, remove the override.
+Read the release's built-in Claude Code version from `defaultClaudeFingerprintUserAgent` in `internal/runtime/executor/helps/claude_device_profile.go` at the release tag in `github.com/router-for-me/CLIProxyAPI`. The release notes don't always announce a change to it. In [Claude Code fingerprint](#claude-code-fingerprint), update both the proxy release and its Claude Code version. If `api.nix` has a fingerprint override and the built-in version is at least the configured one, remove the override.
 
-Build `packages.aarch64-darwin.cli-proxy-api` on the Mac, switch, and restart the LaunchAgent. OAuth files in `~/.cli-proxy-api` stay where they are.
+Build `packages.aarch64-darwin.cli-proxy-api` on the Mac and [switch](#switch) from the branch. A new package changes the store path of the launch wrapper and of the plist that names it. The switch reloads the proxy job whenever the plist changes. Then check the running process and one request:
+
+- `pgrep -lf 'bin/cli-proxy-api --config'` prints a store path that ends in `cli-proxy-api-<version>/bin/cli-proxy-api`. The `cli-proxy-api` on `PATH` is new after any switch, so it doesn't show which binary the job runs.
+- `CLI_PROXY=1 claude-launch -p ok </dev/null` gets an answer. `CLI_PROXY=1` sends that one request through the proxy whatever the saved route is. An answer shows that the client key, the OAuth files and the fingerprint all work. A plain `claude` in an older shell can answer through the Claude.ai login instead.
+
+OAuth files in `~/.cli-proxy-api` stay where they are.
