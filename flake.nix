@@ -14,16 +14,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Last pre-26.11 nixpkgs this flake used. Hunk follows it because Hunk's
-    # flake-parts/treefmt outputs evaluate for x86_64-darwin, which nixpkgs
-    # >= 26.11 rejects outright.
-    # TODO: Drop once hunk upstream stops evaluating x86_64-darwin.
-    nixpkgs-pre2611.url = "github:NixOS/nixpkgs/456e8a9468b9d46bd8c9524425026c00745bc4d2";
-
     hunk = {
-      # Pin the wrapped large-diff fix until an upstream release contains it.
-      url = "github:mplibunao/hunk/bugfix/wrapped-large-diff";
-      inputs.nixpkgs.follows = "nixpkgs-pre2611";
+      url = "github:modem-dev/hunk/v0.26.0";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     opencode.url = "github:anomalyco/opencode/v2.6.7";
