@@ -159,7 +159,8 @@ function clm --description 'Launch Claude Code with strict MCP configurations'
             $config_names $claude_args 2>/dev/null | command tee -a "$launch_log_path" >/dev/null 2>&1
     end
 
-    command claude --mcp-config $config_paths --strict-mcp-config $claude_args
+    # claude-launch enforces the saved Claude route; the raw binary would trust this shell's environment.
+    command claude-launch --mcp-config $config_paths --strict-mcp-config $claude_args
 end
 
 # Add completions: config names while in config prefix, file completion after boundary
