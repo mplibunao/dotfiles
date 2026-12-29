@@ -7,11 +7,17 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "tinycast";
-  version = "0.19.1";
+  # Stay on 0.22.0 until native TinyCast extensions ship, which upstream
+  # expects in early 2027. 0.22.0 is the last release that runs Raycast
+  # extensions, and the Bitbucket, GitHub, Jira and other extensions in use
+  # here are Raycast extensions. 0.23.0 can't run them. On first launch it
+  # offers to remove them or to reinstall 0.22.0 over itself, which fails on
+  # the read-only copy Nix installs.
+  version = "0.22.0";
 
   src = fetchurl {
     url = "https://github.com/abue-ammar/tinycast/releases/download/v${finalAttrs.version}/Tinycast-${finalAttrs.version}.zip";
-    hash = "sha256-hH7q9iI/oFViRpWsKl9dPUzZALejUXnSf7mXYHgn4Lc=";
+    hash = "sha256-wSPxvh+8silIKZv7J/GPSEBGyBRqzdzlunC2BRitHsY=";
   };
 
   nativeBuildInputs = [ unzip ];
