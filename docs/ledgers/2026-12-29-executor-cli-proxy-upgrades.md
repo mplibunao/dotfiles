@@ -7,7 +7,7 @@ This run upgrades CLIProxyAPI from 8.1.38 to 8.1.40, moves the usage dashboard's
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
 | 1. CLIProxyAPI 8.1.40 runs live and the unchanged dashboard stays healthy | done | engineer · Orchestrate 1/3: CLIProxyAPI 8.1.40 pin; engineer · Refactor: CLIProxyAPI 8.1.40 pin | `Upgrade CLIProxyAPI to 8.1.40` |
-| 2. The dashboard calls only `/v8/management` routes and runs from merged `main` | pending | | |
+| 2. The dashboard calls only `/v8/management` routes and runs from merged `main` | partial | pair · Orchestrate 2/3: dashboard v8 management routes; engineer · Refactor: dashboard v8 routes | cli-proxy-dashboard `feature/management-v8-routes`: `Call the CLIProxyAPI v8 management routes` (pull request mplibunao/cli-proxy-dashboard#27) |
 | 3. Executor 1.6.12 runs live with the runbook's service, approval and client gates recorded | pending | | |
 
 ## Run-wide decisions
@@ -30,6 +30,21 @@ This run upgrades CLIProxyAPI from 8.1.38 to 8.1.40, moves the usage dashboard's
 - Evidence, after the switch from this branch on 2026-12-29: activation logged that the proxy's loaded definition wasn't this generation's plist and reloaded it. The job runs one process from the `cli-proxy-api-8.1.40` store path, which is the only listener on port 8317. `CLI_PROXY=1 claude-launch -p ok` answered in 4 seconds, as it did on 8.1.38 just before the switch. The dashboard's live doctor passed every check against 8.1.40: client key refused without it and accepted with it, management API 200, dashboard `proxyOk=true`, `usageError=null`, `fixture=false`. Claude requests recorded for the day rose from 9,619 to 9,640 with failures unchanged, and the proxy still lists both DeepSeek models.
 - Deferred: the comment in `packages/cli-proxy-api/default.nix` about running the Linux binary describes a one-time check at packaging, but reads as if it ran on every upgrade.
 
+## 2. The dashboard calls only `/v8/management` routes and runs from merged `main`
+
+- Decision: the four calls move as follows, with no `/v0` fallback: the account list to `GET /v8/management/credentials`, the usage queue to `GET /v8/management/observability/usage/queue?count=N`, the priority write to `PATCH /v8/management/credentials/fields`, and the Claude usage fetch to `POST /v8/management/requests/api-call`. Each v8 route calls the same upstream handler as its v0 route. Source: approved plan, with the routes read in the v8.1.38 and v8.1.40 sources.
+- Decision: the dashboard's types don't gain the fields v8 adds to the account list. Source: approved plan.
+- Evidence: in the v8.1.40 source, the v8-only token path applies only to Antigravity accounts, so a Claude account's token resolves the same way on v0 and v8. Source: the implementing agent's reading, confirmed by the orchestrator in `resolveTokenForAuthWithOptions`.
+- Decision: the wire test answers each route on its own and answers anything else with 404. It asserts the queue's method, path, `count=200` and bearer, that the queue reply was accepted (`usageError` null), and that the Claude usage envelope decoded, because the preferred account depends on its window. It waits on the success-only routing log. Deliberate breakages of the envelope decoding, the queue reply and the PATCH response each fail it. Source: refactor review.
+- Decision: the verify skill and README forbid reading the usage queue yourself at any path, because 8.1.40 still serves the same destructive queue at the old `/v0` path. Source: refactor review.
+- Decision: `isolated.sh` treats the dashboard as ready only when it also reports no usage error. Source: refactor review.
+- Evidence, checks: `pnpm check`, `pnpm test` (78 tests), `pnpm build` and `git diff --check` pass. The isolated daily-usage journey on 8.1.40 recorded exactly the 3 requests sent with `usageError=null`. The isolated soonest-reset journey logged one priority `set`, `[claude-usage]` windows on the stale account, and the 403 line naming the v8 path. The isolated proxy's log shows only v8 list, queue and fields calls.
+- Evidence, dev mode on real logins: the v8 list and queue returned 200 through the real dashboard. The Claude usage fetch on a real account wasn't proven, because both dev Claude logins' refresh tokens had expired (`invalid_grant`). An api-call for a fake account through the real 8.1.40 handler to a local echo server returned the same envelope as v0 with the token substituted.
+- Deferred: the overlay forwards any route that isn't `api-call`, so a future api-call route without that substring would reach the real proxy. The sign-in hint matches `invalid grant` but not `invalid_grant`. A failed response-body read in `proxy.ts` loses the route name. The v8.0.53 provenance comments in `src/shared/types.ts` and `test/present.test.ts` describe upstream constants that weren't re-read at 8.1.40.
+
 ## Parked decisions
+
+- Merge the dashboard pull request mplibunao/cli-proxy-dashboard#27? It needs MP to say it is reviewed and approved. After the merge, `cli-proxy-dashboard-setup` deploys it, which also ships the already merged "Pin Bun and Node in mise.toml" (#25), and the live check follows. Blocks: item 2's deploy and live check only.
+- Renew the two dev Claude logins so the Claude usage fetch can be shown on a real account before the merge? Options: renew now with `cli-proxy-api --config ~/.local/state/cli-proxy-dev/proxy-config.yaml --claude-login`, or rely on the live check after deploy. Recommendation: the live check, because the token path for Claude accounts is the same on v0 and v8. Blocks: nothing.
 
 - When can MP be present for the Executor upgrade window, which needs about an hour with every MCP client closed? Options: today after item 2, or a scheduled time. Recommendation: after item 2's pull request is open. Blocks: item 3 runbook steps 1 to 8.
