@@ -15,10 +15,16 @@ function bvp --description 'Preview beads issues as static site'
         echo "      --exclude-closed   Exclude closed issues"
         echo "      --exclude-history  Exclude git history"
         echo ""
+        echo "Environment:"
+        echo "  BEADS_DIR              Beads directory to export and watch"
+        echo "                         (default: <repo root>/.beads). It does not"
+        echo "                         change where the site is written"
+        echo ""
         echo "Examples:"
         echo "  bvp                    Export and preview (one-shot)"
         echo "  bvp --watch            Watch for changes"
         echo "  bvp --title='Sprint 1'  # Set custom title"
+        echo "  BEADS_DIR=~/tracker/.beads bvp  # Use a tracker outside the repo"
         return 0
     end
 
@@ -40,13 +46,23 @@ function bvp --description 'Preview beads issues as static site'
 
     set -l preview_dir "$repo_root/.bv-preview"
     set -l beads_dir "$repo_root/.beads"
+    test -n "$BEADS_DIR"; and set beads_dir "$BEADS_DIR"
+    # Resolve a relative path now, because bv runs after the cd to the repo root
+    string match -q '/*' -- "$beads_dir"; or set beads_dir "$PWD/$beads_dir"
 
-    # Check .beads/ exists
+    # Check the beads directory exists
     if not test -d "$beads_dir"
-        echo "Error: no .beads/ directory found in $repo_root" >&2
-        echo "Run 'bd init' to initialize beads tracking" >&2
+        if test -n "$BEADS_DIR"
+            echo "Error: BEADS_DIR resolves to $beads_dir, which is not a directory" >&2
+        else
+            echo "Error: no .beads/ directory found in $repo_root" >&2
+            echo "Run 'br init' to initialize beads tracking, or set BEADS_DIR" >&2
+        end
         return 1
     end
+
+    # Every bv call and the watcher inherit the directory checked above
+    set -lx BEADS_DIR "$beads_dir"
 
     # Build export args
     set -l export_args --export-pages "$preview_dir"
@@ -54,10 +70,10 @@ function bvp --description 'Preview beads issues as static site'
         set -a export_args --pages-title "$_flag_title"
     end
     if set -q _flag_exclude_closed
-        set -a export_args --pages-exclude-closed
+        set -a export_args --pages-include-closed=false
     end
     if set -q _flag_exclude_history
-        set -a export_args --pages-exclude-history
+        set -a export_args --pages-include-history=false
     end
 
     # Save original directory and cd to repo root (bv expects to run from repo root)
@@ -156,13 +172,13 @@ function bvp --description 'Preview beads issues as static site'
         # Plain `cmd &` in Fish doesn't background pipelines reliably
         # Note: export_args must be serialized for subprocess; use string escape to prevent
         # command injection via user-controlled flags like --title
-        # beads_dir is passed via env var to avoid shell injection with paths containing special chars
+        # The watched path comes from the exported BEADS_DIR to avoid shell injection with paths containing special chars
         set -l export_args_escaped (string escape -- $export_args | string join ' ')
-        env BEADS_DIR="$beads_dir" fish -c "
+        fish -c "
             set -l export_args $export_args_escaped
             fswatch -o -l 1.0 -e '.*' -i 'issues\.jsonl\$' \"\$BEADS_DIR\" | while read -l count
                 echo '['(date +%H:%M:%S)'] Change detected, re-exporting...'
-                if env BV_NO_BROWSER=1 command bv \$export_args
+                if env BV_NO_BROWSER=1 bv \$export_args
                     echo '['(date +%H:%M:%S)'] Done. Refresh browser to see changes.'
                 else
                     echo '['(date +%H:%M:%S)'] Export failed (see errors above); watching continues.' >&2
