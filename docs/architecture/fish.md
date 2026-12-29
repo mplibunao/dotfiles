@@ -12,6 +12,8 @@ Home Manager links the folder to `~/.config/fish/functions` out of the store ([A
 - A running shell reloads an edited function file by itself: when a call comes more than 15 seconds after fish last checked the file, fish reads it again. To load an edit at once, run `source <file>`. Don't use `functions --erase <name>` for this, because it also stops the function autoloading for the rest of that shell's session.
 - An untracked function file works locally, through the link, but `git stash`, a fresh checkout, and other machines don't have it. Stage it with `git add`.
 
+The `claude` and `clm` functions start Claude Code through `claude-launch`, which enforces the saved Claude route. The CLIProxyAPI runbook says [how to override the route or run the raw binary](runbooks/cli-proxy-api.md#per-launch-overrides).
+
 `CODING_STANDARDS.md` has the [`--description` rule](../../CODING_STANDARDS.md#fish-functions) for function definitions.
 
 ## Completions

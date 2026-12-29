@@ -34,6 +34,13 @@ poll_interval=0.2
 poll_limit=75 # 15 seconds
 poll_notice=5 # 1 second
 
+print_restart_guidance() {
+  printf '%s\n' \
+    'After a change, start a new session: claude-launch reads the setting and the' \
+    'key each time it starts one. Anything else that uses the route variables or' \
+    'the client key keeps the values it started with: quit and reopen that app.'
+}
+
 usage() {
   cat <<'EOF'
 Usage: claude-proxy-route on|off|apply|status
@@ -44,9 +51,10 @@ Usage: claude-proxy-route on|off|apply|status
           rotating the client key or to retry a failed publication.
   status  Show the saved setting and what launchd publishes now.
 
-on, off and apply re-run com.mp.cli-proxy-env, then print status. Running
-apps keep the environment they started with: after a change, quit and reopen
-them and open new terminal windows.
+on, off and apply re-run com.mp.cli-proxy-env, then print status.
+EOF
+  print_restart_guidance
+  cat <<'EOF'
 
 --launchctl PATH replaces /bin/launchctl, for tests.
 EOF
@@ -286,7 +294,7 @@ show_status() {
     printf 'launchd does not match the setting. Check %s, fix the cause, then run: claude-proxy-route apply\n' "$err_log"
     rc=1
   fi
-  printf 'Running apps keep the environment they started with. After a change, quit and reopen them and open new terminal windows.\n'
+  print_restart_guidance
   return "$rc"
 }
 

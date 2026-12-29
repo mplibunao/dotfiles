@@ -2,7 +2,7 @@
 
 Nix installs the pinned CLIProxyAPI release and keeps it running with a LaunchAgent. The usage dashboard is a second LaunchAgent pointed at a local checkout of the private repo `github.com/mplibunao/cli-proxy-dashboard`. Packaging that repo was not possible from a machine that cannot read it; this runbook is the setup that is possible. [ADR-026](../../decisions/026-cliproxyapi-prebuilt-launchagent.md) records the packaging choice.
 
-A third LaunchAgent, `com.mp.cli-proxy-env`, publishes Claude Code's route into the GUI session, so Claude Code uses the proxy by default wherever it starts, and it always publishes the client key that OpenCode's DeepSeek provider uses (see [Claude route](#claude-route)). Codex uses its own ChatGPT login unless a run opts in. OAuth logins only store credentials under `~/.cli-proxy-api`.
+A third LaunchAgent, `com.mp.cli-proxy-env`, publishes Claude Code's route and the proxy's client key into the GUI session. `claude-launch` enforces the route for the sessions it starts, and OpenCode's DeepSeek provider uses the same client key (see [Claude route](#claude-route)). Codex uses its own ChatGPT login unless a run opts in. OAuth logins only store credentials under `~/.cli-proxy-api`.
 
 ## How the pieces fit
 
@@ -120,7 +120,12 @@ Usage data is in `~/.local/share/cli-proxy-dashboard`. Use the port you actually
 
 ## Claude route
 
-Claude Code uses the proxy by default wherever it starts: RepoPrompt CE, T3 Code, terminals and `ccy`. It works without wrapping any app, because the route comes from the environment that launchd gives GUI apps, which terminals inherit too. Claude Desktop's Claude Code sessions go direct whatever the route. Desktop starts them with `ANTHROPIC_BASE_URL` set to `https://api.anthropic.com` (seen with its bundled Claude Code 2.1.317). The proxy never sees those requests. Codex goes direct by default (see [Codex](#codex)).
+Claude Code uses the proxy by default. How firmly depends on what starts it:
+
+- **Enforced:** T3 Code and the fish commands `claude`, `clm`, `ccy`, `ccnt` and `autoplan` run `claude-launch`. It reads the [route setting](#route-setting) at every launch unless `CLI_PROXY` [overrides it](#per-launch-overrides). With the route on, it asks launchd for `CLIPROXY_CLIENT_KEY`, and uses the inherited key only when launchd has none or the lookup fails. With neither, it exits 1 before Claude Code starts and never goes direct.
+- **Not enforced:** RepoPrompt CE and its Debug build find `claude` by name in an environment built from their inherited and cached shell environment, and have no setting for a different executable. `command claude`, `claude` or `clm` in bash or zsh, and anything else that finds `claude` by name outside a fish function, such as a script, also use the environment they inherit. They use the proxy only if that environment has the published variables. A session started without them runs on the saved login, with no error.
+
+Claude Desktop's Claude Code sessions go direct whatever the route. Desktop starts them with `ANTHROPIC_BASE_URL` set to `https://api.anthropic.com` (seen with its bundled Claude Code 2.1.317). The proxy never sees those requests. Codex goes direct by default (see [Codex](#codex)).
 
 ### Variables the env agent publishes
 
@@ -172,42 +177,47 @@ published client key: present
 
 When the agent fails, `on`, `off` and `apply` exit 1 and show the last lines of the agent's error log. `on` and `off` also say that the setting was saved. When the agent isn't loaded, for example after a manual `bootout`, they print the `launchctl bootstrap` command that loads it, which also runs it once.
 
-The command doesn't change running processes. Restart apps afterward (see [Restart after a change](#restart-after-a-change)).
+The command doesn't change running processes. [Restart after a change](#restart-after-a-change) says which apps to restart afterward.
 
 ### Per-launch overrides
 
 `claude-launch` and `codex-launch` are claude-toolkit scripts. Home Manager links them into `~/.local/bin` from `~/Projects/personal/ai/claude-toolkit/scripts/`. With `CLI_PROXY` unset, `claude-launch` reads the route setting on every launch. `CLI_PROXY=0` sends one launch direct and `CLI_PROXY=1` sends it through the proxy, without reading the setting. `codex-launch` goes direct unless `CLI_PROXY=1`. claude-toolkit's `mcp-configs/secrets-wrapper.md` (section "CLIProxyAPI routing") covers the accepted values, the environment each launcher passes to the agent, and the launcher errors.
 
 - `ccy` is `claude-launch --dangerously-skip-permissions`. It doesn't go through `clm`, so it has no `context/repo-prompt-ce` and no `--strict-mcp-config`, and Claude loads its ordinary MCP configuration. `ccnt` still uses `clm`.
-- `clm` and plain `claude` use the environment they inherit, so `CLI_PROXY=0 clm` has no effect. For a direct session with explicit MCP selection, run `CLI_PROXY=0 claude-launch --mcp-config <file> --strict-mcp-config`.
+- `CLI_PROXY` applies to [the launchers that enforce the route](#claude-route). For a direct session with explicit MCP selection, run `CLI_PROXY=0 clm <config>` in fish.
+- `command claude` deliberately runs the raw binary. It ignores the route setting and `CLI_PROXY`, and uses whatever route variables the shell holds, so for a direct session use `CLI_PROXY=0 claude` in fish, or `CLI_PROXY=0 claude-launch` in any shell.
 - T3 Code runs `claude-launch` and `codex-launch` as its provider binaries. With these dotfiles, its Claude provider doesn't need a `CLI_PROXY` entry.
 - The `~/.local/bin` links point into the working checkouts of claude-toolkit and this repo, so switching branches there changes `claude-launch`, `codex-launch` and `claude-proxy-route` immediately. The env agent runs from the Nix store and changes only at a switch.
 
 ### Claude authentication and lost features
 
-While the route is on, `ANTHROPIC_AUTH_TOKEN` takes precedence over Claude Code's saved claude.ai login. Claude Code keeps the saved login but doesn't use it, and the proxy picks the upstream account from `~/.cli-proxy-api`. A direct launch goes back to the saved login unless a higher-priority credential is set: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `apiKeyHelper` or cloud-provider settings. `/status` inside Claude shows which credential and base URL it uses.
+While the route is on, `ANTHROPIC_AUTH_TOKEN` takes precedence over Claude Code's saved claude.ai login. Claude Code keeps the saved login but doesn't use it, and the proxy picks the upstream account from `~/.cli-proxy-api`. A direct launch goes back to the saved login unless a higher-priority credential is set: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `apiKeyHelper` or cloud-provider settings. When that login has expired, a direct session uses whatever credential Claude Code falls back to. `/status` inside Claude shows which credential and base URL it uses.
 
-Proxied sessions lose claude.ai connectors, Remote Control and voice dictation. MCP tool search is off by default, and features that depend on subscription flags may be missing. claude-toolkit's `settings.json` turns on `remoteControlAtStartup` and `voiceEnabled`, and both do nothing in a proxied session. These losses are accepted. Use `CLI_PROXY=0 claude-launch` for a session that needs any of them.
+Proxied sessions lose claude.ai connectors, Remote Control and voice dictation. MCP tool search is off by default, and features that depend on subscription flags may be missing. claude-toolkit's `settings.json` turns on `remoteControlAtStartup` and `voiceEnabled`, and both do nothing in a proxied session. These losses are accepted. Use `CLI_PROXY=0 claude-launch`, or `CLI_PROXY=0 claude` in fish, for a session that needs any of them.
 
 ### Restart after a change
 
-A running process keeps the environment it started with. After `claude-proxy-route on` or `off`, or after a switch that changes what the env agent publishes:
+A running process keeps the environment it started with. [The launchers that enforce the route](#claude-route) read the setting and the key each time they start a session, so a new session is enough. Neither T3 Code nor the terminal needs a restart for it. After `claude-proxy-route on` or `off`, or after a switch that changes what the env agent publishes, restart the rest:
 
 - Quit and reopen RepoPrompt CE, including a separately running Debug build. It caches its shell environment until the whole app quits, and a RepoPrompt opened from an old terminal brings the old values back.
-- Quit the terminal app and open it again. A new tab, or a new fish in a running terminal, inherits that terminal's old environment.
-- T3 Code's Claude follows the setting at its next session, because `claude-launch` reads the file itself and removes inherited route variables in direct mode. Turning the route back on needs `CLIPROXY_CLIENT_KEY` in T3's environment, so restart T3 if it started before the key was published.
+- Quit the terminal app and open it again only for commands that read the inherited variables themselves: the terminal callers listed as not enforced under [Claude route](#claude-route), and OpenCode and `CLI_PROXY=1 codex-launch`, which need the client key. A new tab, or a new fish in a running terminal, inherits that terminal's old environment.
+- Restart T3 Code only for OpenCode, or for Codex with `CLI_PROXY=1`, when T3 Code started before the current client key was published.
 
 Open apps from a fresh parent: the Dock, Spotlight or a newly opened terminal app. When unsure what an app inherited, log out and back in, then run `claude-proxy-route status`.
 
-An app that macOS reopens at login can start before the env agent runs. For RepoPrompt CE, its Debug build (process `RepoPromptDebug`) and kitty, the agent reports this itself. After every publication, it compares the starting environment of each copy you run with the three values it just published. A macOS notification titled "Claude proxy route is on" (or "off") then names the apps to quit and reopen, such as "Relaunch: RepoPrompt, kitty". When nothing differs, no notification appears. If `osascript` reports an error, the agent's error log names the apps instead. Notification settings or Focus can hide the banner without an error, so check Notification Center when an app behaves as if it missed the route. The watched process names are `watchedProcesses` in `modules/cli-proxy/api.nix`. T3 Code isn't watched, because `claude-launch` reads the route setting at every session and stops with an error when it can't follow it.
+An app that macOS reopens at login can start before the env agent runs. For RepoPrompt CE, its Debug build (process `RepoPromptDebug`) and kitty, the agent reports this itself. After every publication, it compares the starting environment of each copy you run with the three values it just published. A macOS notification titled "Claude proxy route is on" (or "off") then names the apps to quit and reopen, such as "Relaunch: RepoPrompt, kitty". When nothing differs, no notification appears. If `osascript` reports an error, the agent's error log names the apps instead. Notification settings or Focus can hide the banner without an error, so check Notification Center when an app behaves as if it missed the route. For RepoPrompt CE and its Debug build, this notification is the only signal. Until you relaunch an app that started before the first publication, its sessions run on the saved login. An app that started with an older route or key keeps using that one. For kitty, it matters only for the commands listed above that read the inherited variables themselves. The watched process names are `watchedProcesses` in `modules/cli-proxy/api.nix`. T3 Code isn't watched, because `claude-launch` reads the route setting at every session and stops with an error when it can't follow it.
 
 ### If the env agent failed at login
 
-If the secrets file is missing or not mode `0600`, or the route setting is malformed, the agent publishes nothing at login. RepoPrompt, `clm` and plain `claude` then start Claude Code without the proxy variables and use the saved login, with no error. The agent checks apps only after a successful publication, so no relaunch notification appears either. Only `claude-launch` stops: T3 Code and `ccy` report the malformed setting or, with the route on, that the proxy route needs `CLIPROXY_CLIENT_KEY`. `claude-proxy-route status` exits 1, for example with setting `on` and route `off`, and the agent's error log names the cause. Fix the cause, run `claude-proxy-route apply`, and restart the apps.
+If the secrets file is missing or not mode `0600`, or the route setting is malformed, the agent publishes nothing at login. Without a `CLI_PROXY` override, [the launchers that enforce the route](#claude-route) refuse to start Claude Code when the setting is malformed, or when the route is on and neither launchd nor the inherited environment has `CLIPROXY_CLIENT_KEY`: `claude-launch` exits 1 and reports the cause. With the route off, they go direct as usual. The missing-key error gives the recovery: `claude-proxy-route status`, then `claude-proxy-route apply`, or `CLI_PROXY=0` for one direct launch. `claude-proxy-route` doesn't work over SSH, so if a launch there can't get a key, use `CLI_PROXY=0`.
+
+RepoPrompt CE, its Debug build and the other callers that aren't enforced start Claude Code without the proxy variables and use the saved login, with no error. The agent checks apps only after a successful publication, so no relaunch notification appears either.
+
+The agent's error log names the cause. `claude-proxy-route status` exits 1 when the setting is malformed, or when launchd lacks the key or doesn't match the setting, for example with setting `on` and route `off`. Fix the cause and run `claude-proxy-route apply`. [The launchers that enforce the route](#claude-route) work at their next launch without an app or terminal restart. Quit and reopen RepoPrompt CE and its Debug build, and restart whatever else [Restart after a change](#restart-after-a-change) lists.
 
 ### If the proxy is down
 
-While the route is on, a proxy outage stops every new proxied Claude request. Claude never falls back to direct, and `claude-proxy-route` doesn't start, stop or health-check the proxy. The env agent and the proxy start independently, so the route can be published before port 8317 accepts connections. To use Claude without the proxy, run `claude-proxy-route off` and restart RepoPrompt CE and terminals. T3 Code and `ccy` follow the setting at their next launch. When the proxy is back (the restart commands are under [Switch](#switch)), run `claude-proxy-route on` and restart the same apps.
+While the route is on, a proxy outage stops every new proxied Claude request. Claude never falls back to direct, and `claude-proxy-route` doesn't start, stop or health-check the proxy. The env agent and the proxy start independently, so the route can be published before port 8317 accepts connections. To use Claude without the proxy, run `claude-proxy-route off`, then restart RepoPrompt CE and any terminal where you run Claude Code without `claude-launch`. [The launchers that enforce the route](#claude-route) follow the setting at their next launch. When the proxy is back (the restart commands are under [Switch](#switch)), run `claude-proxy-route on` and restart the same apps.
 
 ### Which app sent a request
 
@@ -233,7 +243,7 @@ launchctl bootstrap gui/(id -u) ~/Library/LaunchAgents/com.mp.cli-proxy-api.plis
 claude-proxy-route apply
 ```
 
-Then restart apps as under [Restart after a change](#restart-after-a-change). An app that started with the old key fails against the restarted proxy.
+Then restart apps as under [Restart after a change](#restart-after-a-change). A running Claude Code session, or an app that passes on the old key it inherited, fails against the restarted proxy. `claude-launch` reads the new key from launchd at its next launch.
 
 ### Codex
 
@@ -325,6 +335,6 @@ Read the release's built-in Claude Code version from `defaultClaudeFingerprintUs
 Build `packages.aarch64-darwin.cli-proxy-api` on the Mac and [switch](#switch) from the branch. A new package changes the store path of the launch wrapper and of the plist that names it. The switch reloads the proxy job whenever the plist changes. Then check the running process and one request:
 
 - `pgrep -lf 'bin/cli-proxy-api --config'` prints a store path that ends in `cli-proxy-api-<version>/bin/cli-proxy-api`. The `cli-proxy-api` on `PATH` is new after any switch, so it doesn't show which binary the job runs.
-- `CLI_PROXY=1 claude-launch -p ok </dev/null` gets an answer. `CLI_PROXY=1` sends that one request through the proxy whatever the saved route is. An answer shows that the client key, the OAuth files and the fingerprint all work. A plain `claude` in an older shell can answer through the Claude.ai login instead.
+- `CLI_PROXY=1 claude-launch -p ok </dev/null` gets an answer. `CLI_PROXY=1` sends that one request through the proxy whatever the saved route is. An answer shows that the client key, the OAuth files and the fingerprint all work. `command claude` can answer through the claude.ai login instead.
 
 OAuth files in `~/.cli-proxy-api` stay where they are.
