@@ -36,14 +36,14 @@ let
 in
 buildPythonPackage (finalAttrs: {
   pname = "mlx-audio";
-  version = "0.6.12";
+  version = "0.6.13";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Blaizzy";
     repo = "mlx-audio";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Ky77vCKL8W0TflzidUScnvt0VHnWyF7hTh9ymw7VP5Q=";
+    hash = "sha256-JSmaKr4zwKSft+uN80RA62ZmQthBpK4rYegolxIOz4I=";
   };
 
   # The package builds with the setuptools in nixpkgs, which is older than

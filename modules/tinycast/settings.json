@@ -2,7 +2,7 @@
   "general": {
     "launcherShortcut": "option+space",
     "showInMenuBar": true,
-    "automaticallyCheckForUpdates": true,
+    "automaticallyCheckForUpdates": false,
     "popToRootSeconds": 0,
     "escapeKeyBehavior": "navigateBackOrClose",
     "autoSwitchInputSource": "com.apple.keylayout.Dvorak",
