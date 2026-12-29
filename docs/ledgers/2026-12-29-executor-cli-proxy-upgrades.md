@@ -44,7 +44,7 @@ This run upgrades CLIProxyAPI from 8.1.38 to 8.1.40, moves the usage dashboard's
 
 ## Parked decisions
 
-- Merge the dashboard pull request mplibunao/cli-proxy-dashboard#27? It needs MP to say it is reviewed and approved. After the merge, `cli-proxy-dashboard-setup` deploys it, which also ships the already merged "Pin Bun and Node in mise.toml" (#25), and the live check follows. Blocks: item 2's deploy and live check only.
-- Renew the two dev Claude logins so the Claude usage fetch can be shown on a real account before the merge? Options: renew now with `cli-proxy-api --config ~/.local/state/cli-proxy-dev/proxy-config.yaml --claude-login`, or rely on the live check after deploy. Recommendation: the live check, because the token path for Claude accounts is the same on v0 and v8. Blocks: nothing.
+- Merge the dashboard pull request mplibunao/cli-proxy-dashboard#27? Not until it is validated on real accounts, and then only after MP says it is reviewed and approved. It is a draft until then. Blocks: item 2's deploy.
+- Renew the two dev Claude logins with `cli-proxy-api --config ~/.local/state/cli-proxy-dev/proxy-config.yaml --claude-login`, so the dev dashboard's first routing pass fetches Claude usage on real accounts? Recommendation: yes. It is the only check that is sure to run the Claude usage fetch on this branch, because the live proxy fetches usage only for Claude accounts whose quota is stale. Blocks: item 2's validation.
 
 - When can MP be present for the Executor upgrade window, which needs about an hour with every MCP client closed? Options: today after item 2, or a scheduled time. Recommendation: after item 2's pull request is open. Blocks: item 3 runbook steps 1 to 8.
