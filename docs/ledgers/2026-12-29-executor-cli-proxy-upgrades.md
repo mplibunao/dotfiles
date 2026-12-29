@@ -6,7 +6,7 @@ This run upgrades CLIProxyAPI from 8.1.38 to 8.1.40, moves the usage dashboard's
 
 | Item | Outcome | Agent session | Commits |
 |------|---------|---------------|---------|
-| 1. CLIProxyAPI 8.1.40 runs live and the unchanged dashboard stays healthy | pending | engineer · Orchestrate 1/3: CLIProxyAPI 8.1.40 pin; engineer · Refactor: CLIProxyAPI 8.1.40 pin | `Upgrade CLIProxyAPI to 8.1.40` |
+| 1. CLIProxyAPI 8.1.40 runs live and the unchanged dashboard stays healthy | done | engineer · Orchestrate 1/3: CLIProxyAPI 8.1.40 pin; engineer · Refactor: CLIProxyAPI 8.1.40 pin | `Upgrade CLIProxyAPI to 8.1.40` |
 | 2. The dashboard calls only `/v8/management` routes and runs from merged `main` | pending | | |
 | 3. Executor 1.6.12 runs live with the runbook's service, approval and client gates recorded | pending | | |
 
@@ -27,6 +27,7 @@ This run upgrades CLIProxyAPI from 8.1.38 to 8.1.40, moves the usage dashboard's
 - Decision: the refactor reviewers' proposal to drop the upstream reasoning from the two code comments was not taken, because each comment explains the code beside it. Source: orchestrator judgment, with the second reviewer's agreement.
 - Decision: the orchestrator made the last three runbook wording edits directly instead of dispatching them, because each was one sentence that a reviewer had already specified. Source: orchestrator judgment.
 - Evidence, checks: `nix build .#packages.aarch64-darwin.cli-proxy-api` prints `CLIProxyAPI Version: 8.1.40`. `nix-verify --host m5-mbp --to 3` passes, and its dry run reloads only the proxy's LaunchAgent. `tests/cli-proxy-runtime-config-test.sh` passes. `nix store diff-closures` against the live system shows only `cli-proxy-api: 8.1.38 → 8.1.40`.
+- Evidence, after the switch from this branch on 2026-12-29: activation logged that the proxy's loaded definition wasn't this generation's plist and reloaded it. The job runs one process from the `cli-proxy-api-8.1.40` store path, which is the only listener on port 8317. `CLI_PROXY=1 claude-launch -p ok` answered in 4 seconds, as it did on 8.1.38 just before the switch. The dashboard's live doctor passed every check against 8.1.40: client key refused without it and accepted with it, management API 200, dashboard `proxyOk=true`, `usageError=null`, `fixture=false`. Claude requests recorded for the day rose from 9,619 to 9,640 with failures unchanged, and the proxy still lists both DeepSeek models.
 - Deferred: the comment in `packages/cli-proxy-api/default.nix` about running the Linux binary describes a one-time check at packaging, but reads as if it ran on every upgrade.
 
 ## Parked decisions
