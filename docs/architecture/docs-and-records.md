@@ -53,6 +53,8 @@ These exist only in the local checkout and are never committed:
 - `docs/reviews/`, `docs/designs/`, `docs/analysis/`, and `docs/references/`;
 - transcripts and logs.
 
+The [`pre-commit` hook](#hooks) covers plans and `prompt-exports/`, but none of the other working files. `prompt-exports/` isn't ignored either, for the reason [Plans](#plans) gives.
+
 To keep something a working file found, write it into a record or into the current doc that covers the topic.
 
 ## Visibility
@@ -69,7 +71,7 @@ Home Manager sets it for the live checkout, `~/Projects/personal/dotfiles`, and 
 git config core.hooksPath .githooks
 ```
 
-- `pre-commit` reads the whole index and fails when any entry is `docs/plans` or sits under `docs/plans/`, compared without regard to letter case, however the entry was added. It prints the paths, and `git rm -r --cached -- <path>` removes them from the index while keeping the files. Committing the removal passes, and untracked plans never block a commit.
+- `pre-commit` reads the whole index and fails when any entry is `docs/plans` or `prompt-exports`, or sits under either folder. Paths are taken from the repository root and compared without regard to letter case. It prints the paths, and `git rm -r --cached -- <path>` removes them from the index while keeping the files. Committing the removal passes, and untracked files in those folders never block a commit.
 - `pre-push` runs `gitleaks git --redact --verbose` over a range of commits for each ref a push changes, including what each merge commit changes against its first parent, and blocks the push on any finding. When this clone has the commit that the remote's ref points at, it scans the commits after it. For a new branch or tag, or a remote tip this clone lacks, it asks the remote which branches it has (`git ls-remote`). It scans the pushed commit's history except what the branch tips that this clone also has can reach. It doesn't use this clone's remote-tracking refs for that, because a clone of an older repository with the same URL can hold history the remote never had. If the remote doesn't answer in 15 to 20 seconds or asks for a login, it scans everything reachable from the pushed commit. It does the same when it can't ask. One cause is a missing `timeout`. Another is Git resolving the push URL to a different address, through a second `url.*.insteadOf` rewrite or a remote with that name. It also blocks when gitleaks isn't installed (the tier 2 package set provides it), when git can't read the commits to scan, when a pushed ref doesn't point at a commit, or when it can't parse the ref list Git passes it. It doesn't scan annotated tag messages.
 
-`--no-verify` and edits made on GitHub skip both hooks. The [secret scan in CI](cross-platform.md#continuous-integration) checks pull requests and `main`, but only after the push. Merges, rebases, and cherry-picks don't run `pre-commit` either. A plan that arrives that way fails the next ordinary commit until it is removed from the index.
+`--no-verify` and edits made on GitHub skip both hooks. The [secret scan in CI](cross-platform.md#continuous-integration) checks pull requests and `main`, but only after the push. Merges, rebases, and cherry-picks don't run `pre-commit` either. A plan or a file under `prompt-exports/` that arrives that way fails the next ordinary commit until it is removed from the index.
